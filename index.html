@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIMA Perpenas — Sistem Informasi Manajemen Aset</title>
+  <!-- PWA Manifest Data URI -->
+  <link rel="manifest" href="data:application/manifest+json;utf-8,%7B%22name%22%3A%22SIMA%20Perpenas%22%2C%22short_name%22%3A%22SIMA%20Perpenas%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F4F5F7%22%2C%22theme_color%22%3A%22%237D1924%22%7D" />
+  <meta name="theme-color" content="#7D1924" />
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            perpenas: {
+              DEFAULT: '#7D1924',
+              dark: '#4E0D15',
+              light: '#A32938',
+              soft: '#F9ECEE'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- JsBarcode -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      background-color: #F4F5F7;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F4F5F7; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Sidebar Architecture Overlay */
+    .sidebar-bg {
+      background: linear-gradient(180deg, #7D1924 0%, #6A141E 62%, #4E0D15 100%);
+      position: relative;
+    }
+    .sidebar-pattern {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 180px;
+      background-image:
+        radial-gradient(circle at 20% 80%, rgba(255,255,255,0.08) 0%, transparent 50%),
+        linear-gradient(135deg, rgba(255,255,255,0.05) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(255,255,255,0.05) 25%, transparent 25%);
+      background-size: 100% 100%, 28px 28px, 28px 28px;
+      pointer-events: none;
+    }
+
+    /* Halftone Pattern for Label Print Card (Barcode aset new.jpeg style) */
+    .label-halftone {
+      background-image: radial-gradient(#9CA3AF 1.4px, transparent 1.4px);
+      background-size: 6px 6px;
+      mask-image: linear-gradient(45deg, rgba(0,0,0,0.85) 0%, transparent 65%);
+      -webkit-mask-image: linear-gradient(45deg, rgba(0,0,0,0.85) 0%, transparent 65%);
+    }
+
+    /* Hero Banner diagonal overlay */
+    .hero-banner-bg {
+      background: linear-gradient(110deg, #7D1924 0%, #7D1924 58%, #4E0D15 58.5%, #3B0910 100%);
+    }
+
+    /* Print Styles */
+    @media print {
+      body { background: #FFFFFF !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      #app-shell { display: block !important; }
+      #main-content { margin-left: 0 !important; padding: 0 !important; }
+      .print-area-label {
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%;
+        padding: 16px;
+        background: #FFFFFF;
+        z-index: 9999;
+      }
+      .label-card-print {
+        border: 2px solid #111827 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      table { font-size: 11px !important; }
+    }
+  </style>
+  <!-- Dynamic Print Profile Style -->
+  <style id="dynamic-print-style"></style>
+</head>
+<body class="bg-[#F4F5F7] text-gray-900 antialiased">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 no-print pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm no-print">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-gray-200">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-[#7D1924]">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+        </div>
+        <div class="flex-1">
+          <h3 id="confirm-title" class="text-base font-bold text-gray-900">Konfirmasi Tindakan</h3>
+          <p id="confirm-message" class="mt-1 text-sm text-gray-600">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button id="confirm-cancel-btn" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
+        <button id="confirm-ok-btn" class="rounded-xl bg-[#7D1924] px-4 py-2 text-sm font-semibold text-white hover:bg-[#61131C]">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#F4F5F7] p-4 overflow-y-auto">
+    <div class="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-3xl bg-white shadow-xl border border-gray-200 md:grid-cols-12">
+      <!-- Left Branding Panel -->
+      <div class="sidebar-bg flex flex-col justify-between p-8 text-white md:col-span-5">
+        <div class="sidebar-pattern"></div>
+        <div class="relative z-10">
+          <div class="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm border border-white/20 mb-5">
+            <i data-lucide="book-open" class="h-8 w-8 text-white"></i>
+          </div>
+          <h1 class="text-2xl font-extrabold tracking-tight leading-tight">SIMA Perpenas</h1>
+          <p class="mt-2 text-sm text-white/85 leading-relaxed">
+            Sistem Informasi Manajemen Aset<br />
+            <strong>Yayasan Pendidikan Perpenas 17 Agustus 1945 Banyuwangi</strong>
+          </p>
+        </div>
+        <div class="relative z-10 mt-10 border-t border-white/15 pt-5">
+          <p class="text-xs italic text-white/80">"Mengelola Aset Terpusat, Transparan, dan Akurat di Seluruh 13 Unit Pendidikan."</p>
+          <div id="login-preview-badge" class="hidden mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1 text-[11px] font-semibold text-amber-200">
+            <i data-lucide="flask-conical" class="h-3.5 w-3.5"></i> Mode Preview (In-Memory)
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Form Panel -->
+      <div class="flex flex-col justify-center p-6 sm:p-10 md:col-span-7">
+        <h2 class="text-xl font-bold text-gray-900">Masuk ke Sistem</h2>
+        <p class="mt-1 text-sm text-gray-500">Pilih peran akses Anda untuk mengelola atau melihat aset.</p>
+
+        <!-- Hybrid Login Tabs -->
+        <div class="mt-6 grid grid-cols-2 rounded-xl bg-gray-100 p-1">
+          <button type="button" id="tab-admin" class="login-tab-btn rounded-lg bg-white py-2 text-xs sm:text-sm font-semibold text-[#7D1924] shadow-sm transition">
+            Admin Yayasan
+          </button>
+          <button type="button" id="tab-staf" class="login-tab-btn rounded-lg py-2 text-xs sm:text-sm font-semibold text-gray-500 hover:text-gray-700 transition">
+            Staf / Unit
+          </button>
+        </div>
+
+        <!-- Demo Credentials Info (Shown ONLY when IS_PREVIEW === true) -->
+        <div id="demo-creds-box" class="hidden mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <div class="font-bold flex items-center gap-1.5 mb-1">
+            <i data-lucide="info" class="h-4 w-4"></i> Akun Demo (Mode Preview):
+          </div>
+          <p id="demo-creds-text">Admin: <b>admin@perpenas.sch.id</b> / <b>admin123</b></p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="mt-5 space-y-4">
+          <div id="admin-fields" class="space-y-4">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Email Admin</label>
+              <div class="relative">
+                <i data-lucide="mail" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"></i>
+                <input type="email" id="login-email" placeholder="admin@perpenas.sch.id" class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7D1924]/15" />
+              </div>
+            </div>
+          </div>
+
+          <div id="staf-fields" class="hidden space-y-4">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Username Staf / Unit</label>
+              <div class="relative">
+                <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"></i>
+                <input type="text" id="login-username" placeholder="staf09" class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7D1924]/15" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-gray-700">Password</label>
+            <div class="relative">
+              <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"></i>
+              <input type="password" id="login-password" placeholder="Masukkan password" class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7D1924]/15" />
+            </div>
+          </div>
+
+          <p id="login-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 border border-red-200"></p>
+
+          <button type="submit" id="login-submit-btn" class="w-full flex items-center justify-center gap-2 rounded-xl bg-[#7D1924] py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#61131C] transition">
+            <i data-lucide="log-in" class="h-4 w-4"></i> Masuk ke Dashboard
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-black/50 backdrop-blur-xs lg:hidden no-print"></div>
+
+    <!-- Desktop & Mobile Drawer Sidebar -->
+    <aside id="sidebar" class="sidebar-bg fixed inset-y-0 left-0 z-50 flex w-64 flex-col text-white transition-transform duration-300 -translate-x-full lg:translate-x-0 no-print">
+      <div class="sidebar-pattern"></div>
+
+      <!-- Brand Logo -->
+      <div class="relative z-10 flex items-center gap-3 px-5 py-6 border-b border-white/10">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 border border-white/20">
+          <i data-lucide="book-open" class="h-6 w-6 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="truncate text-base font-extrabold tracking-wide leading-tight">PERPENAS</h1>
+          <p class="truncate text-[11px] font-medium text-white/80">BANYUWANGI</p>
+        </div>
+        <button id="close-sidebar-btn" class="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 lg:hidden">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav id="sidebar-nav" class="relative z-10 flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Bottom Tagline -->
+      <div class="relative z-10 p-5 border-t border-white/10">
+        <p class="text-xs italic text-white/85 leading-relaxed">
+          "Mengelola Aset,<br />Mendukung Pendidikan"
+        </p>
+        <div id="sidebar-preview-badge" class="hidden mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200">
+          <i data-lucide="flask-conical" class="h-3 w-3"></i> Mode Preview
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div id="main-content" class="flex flex-1 flex-col lg:pl-64 min-w-0">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 shadow-xs no-print">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-sidebar-btn" class="rounded-xl p-2 text-gray-600 hover:bg-gray-100 lg:hidden">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="topbar-title" class="truncate text-base sm:text-lg font-bold text-gray-900 leading-tight">Sistem Informasi Manajemen Aset</h2>
+            <p class="truncate text-[11px] sm:text-xs text-gray-500">Yayasan Pendidikan Perpenas 17 Agustus 1945 Banyuwangi</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span id="topbar-preview-pill" class="hidden sm:inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 border border-amber-200">
+            Preview
+          </span>
+          <!-- Notification Bell -->
+          <button id="notif-btn" class="relative rounded-xl p-2 text-gray-600 hover:bg-gray-100 transition" title="Notifikasi">
+            <i data-lucide="bell" class="h-5 w-5"></i>
+            <span id="notif-badge" class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#7D1924] text-[10px] font-bold text-white">0</span>
+          </button>
+          <!-- User Profile -->
+          <div class="flex items-center gap-2.5 rounded-full border border-gray-200 bg-gray-50 py-1 pl-1 pr-3">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-[#7D1924] text-xs font-bold text-white" id="user-avatar-initials">AP</div>
+            <div class="hidden sm:block text-left leading-tight">
+              <p id="user-display-name" class="text-xs font-bold text-gray-900">Administrator</p>
+              <p id="user-display-role" class="text-[10px] text-gray-500">Admin Yayasan</p>
+            </div>
+            <button id="logout-btn" title="Keluar" class="ml-1 rounded-lg p-1 text-gray-400 hover:bg-gray-200 hover:text-red-600 transition">
+              <i data-lucide="log-out" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Dynamic View Container -->
+      <main id="view-container" class="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-full overflow-x-hidden">
+        <!-- Rendered dynamically by JS -->
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-gray-200 bg-white py-2 shadow-lg lg:hidden no-print">
+      <button onclick="window.navigateTo('dashboard')" class="bottom-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-semibold text-gray-500" data-view="dashboard">
+        <i data-lucide="home" class="h-5 w-5"></i><span>Dashboard</span>
+      </button>
+      <button onclick="window.navigateTo('assets')" class="bottom-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-semibold text-gray-500" data-view="assets">
+        <i data-lucide="box" class="h-5 w-5"></i><span>Data Aset</span>
+      </button>
+      <button onclick="window.navigateTo('generator')" class="bottom-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-semibold text-gray-500" data-view="generator">
+        <i data-lucide="hash" class="h-5 w-5"></i><span>Generator</span>
+      </button>
+      <button onclick="window.navigateTo('labels')" class="bottom-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-semibold text-gray-500" data-view="labels">
+        <i data-lucide="printer" class="h-5 w-5"></i><span>Label</span>
+      </button>
+      <button onclick="window.navigateTo('reports')" class="bottom-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-semibold text-gray-500" data-view="reports">
+        <i data-lucide="bar-chart-3" class="h-5 w-5"></i><span>Laporan</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT ASSET (25+ Fields) ==================== -->
+  <div id="asset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto no-print">
+    <div class="my-auto w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="flex items-center justify-between bg-[#7D1924] px-5 py-4 text-white shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="package-plus" class="h-5 w-5"></i>
+          <h3 id="asset-modal-title" class="text-base font-bold">Tambah Data Aset Barang</h3>
+        </div>
+        <button onclick="window.closeAssetModal()" class="rounded-lg p-1 text-white/80 hover:bg-white/10">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <form id="asset-form" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        <input type="hidden" id="asset-edit-id" />
+
+        <!-- Section 1: Jalur & Identitas Penomoran -->
+        <div class="rounded-xl border border-[#7D1924]/20 bg-[#F9ECEE]/50 p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#7D1924] flex items-center gap-1.5">
+              <i data-lucide="qr-code" class="h-4 w-4"></i> 1. Jalur Inventaris & Kode Aset Otomatis
+            </h4>
+            <span class="text-[11px] font-medium text-gray-600">Format: <code>XXXXX/XX/XX/XX/SD/YYYY</code></span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Status Labelisasi (Jalur) *</label>
+              <select id="f-statusLabelisasi" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none">
+                <option value="Individual">Individual (Cetak Label)</option>
+                <option value="Kelompok">Kelompok (1 No. Urut, Cetak Label)</option>
+                <option value="Non-Label">Non-Label (Ada No. Urut, Tanpa Cetak)</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Kode Unit Asal (Permanen) *</label>
+              <select id="f-kodeUnitAsal" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Sumber Dana *</label>
+              <select id="f-sumberDana" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Kategori (01-23) *</label>
+              <select id="f-kategori" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Sub-Kategori (2 digit akhir) *</label>
+              <select id="f-subKategori" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Kode Aset (Otomatis)</label>
+              <input type="text" id="f-kodeAset" readonly class="w-full rounded-xl border border-[#7D1924]/30 bg-white px-3 py-2 text-sm font-mono font-bold text-[#7D1924]" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Nomor Registrasi</label>
+              <input type="text" id="f-nomorRegistrasi" placeholder="Otomatis sama / custom" class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-mono focus:border-[#7D1924] focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Informasi Utama Barang -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-1.5">
+            <i data-lucide="box" class="h-4 w-4"></i> 2. Informasi Utama Barang & Lokasi
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Nama Barang *</label>
+              <input type="text" id="f-namaBarang" required placeholder="Contoh: Laptop ASUS VivoBook 14" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Jumlah Barang *</label>
+              <input type="number" id="f-jumlahBarang" min="1" value="1" required class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Nama Unit Saat Ini *</label>
+              <select id="f-namaUnit" required class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Lokasi Barang / Ruangan *</label>
+              <input type="text" id="f-lokasiBarang" required placeholder="Contoh: Lab Komputer Lt. 2" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Kondisi *</label>
+              <select id="f-kondisi" required class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none">
+                <option value="Baik">Baik</option>
+                <option value="Rusak Ringan">Rusak Ringan</option>
+                <option value="Rusak Berat">Rusak Berat</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Perolehan, Nilai & Waktu -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-1.5">
+            <i data-lucide="calendar-days" class="h-4 w-4"></i> 3. Perolehan, Nilai & Registrasi
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Tanggal Perolehan *</label>
+              <input type="date" id="f-tanggalPerolehan" required class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Lama Pemakaian (Otomatis)</label>
+              <input type="text" id="f-lamaPemakaian" readonly class="w-full rounded-xl border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-600" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Tanggal Registrasi *</label>
+              <input type="date" id="f-tanggalRegistrasi" required class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Harga Beli (Rp)</label>
+              <input type="text" inputmode="numeric" id="f-hargaBeli" value="0" placeholder="0" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm font-mono focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Nilai Aset (Rp)</label>
+              <input type="text" inputmode="numeric" id="f-nilaiAset" value="0" placeholder="0" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm font-mono focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Kode Referensi</label>
+              <input type="text" id="f-kodeReferensi" placeholder="No. SPK / BAST / Faktur" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Spesifikasi Fisik -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-500 mb-3 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="h-4 w-4"></i> 4. Spesifikasi Fisik & Dokumentasi
+          </h4>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Merk</label>
+              <input type="text" id="f-merk" placeholder="ASUS / Toyota" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Type</label>
+              <input type="text" id="f-type" placeholder="A1400EA" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Model</label>
+              <input type="text" id="f-model" placeholder="Ultrabook" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Warna</label>
+              <input type="text" id="f-warna" placeholder="Silver / Hitam" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Dokumentasi (Link / Catatan Dokumen)</label>
+              <input type="text" id="f-dokumentasi" placeholder="Link Google Drive / Arsip fisik" class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Foto Barang (URL atau Upload)</label>
+              <div class="flex gap-2">
+                <input type="text" id="f-fotoBarang" placeholder="https://..." class="flex-1 rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+                <label class="cursor-pointer rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-1 shrink-0">
+                  <i data-lucide="upload" class="h-3.5 w-3.5"></i> File
+                  <input type="file" id="f-fotoFile" accept="image/*" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-1 block text-xs font-semibold text-gray-700">Keterangan / Catatan Tambahan</label>
+              <textarea id="f-keterangan" rows="2" placeholder="Catatan kondisi, kelengkapan, dll." class="w-full rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 text-sm focus:border-[#7D1924] focus:bg-white focus:outline-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 border-t border-gray-200 pt-4">
+          <button type="button" onclick="window.closeAssetModal()" class="rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
+          <button type="submit" class="flex items-center gap-2 rounded-xl bg-[#7D1924] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#61131C] shadow-sm">
+            <i data-lucide="save" class="h-4 w-4"></i> Simpan Data Aset
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MUTASI ASET ==================== -->
+  <div id="mutation-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-xs no-print">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden">
+      <div class="flex items-center justify-between bg-[#7D1924] px-5 py-4 text-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="arrow-left-right" class="h-5 w-5"></i>
+          <h3 class="text-base font-bold">Catat Mutasi Aset</h3>
+        </div>
+        <button onclick="window.closeMutationModal()" class="rounded-lg p-1 text-white/80 hover:bg-white/10">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <form id="mutation-form" class="p-5 space-y-4">
+        <input type="hidden" id="m-assetId" />
+        <div class="rounded-xl bg-gray-50 border border-gray-200 p-3 text-xs">
+          <p class="font-bold text-gray-900" id="m-namaBarang">-</p>
+          <p class="font-mono text-[#7D1924] font-semibold mt-0.5" id="m-kodeAset">-</p>
+          <p class="text-gray-500 mt-1">Catatan: Mutasi <b>tidak mengubah Kode Aset / Kode Unit Asal</b>.</p>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-gray-700">Unit Tujuan *</label>
+          <select id="m-unitTujuan" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-gray-700">Lokasi / Ruangan Baru *</label>
+          <input type="text" id="m-lokasiTujuan" required placeholder="Contoh: Ruang Guru Lt. 1" class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-gray-700">Kondisi Saat Mutasi *</label>
+            <select id="m-kondisi" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none">
+              <option value="Baik">Baik</option>
+              <option value="Rusak Ringan">Rusak Ringan</option>
+              <option value="Rusak Berat">Rusak Berat</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-gray-700">Tanggal Mutasi *</label>
+            <input type="date" id="m-tanggal" required class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-gray-700">Catatan / Alasan Mutasi</label>
+          <textarea id="m-catatan" rows="2" placeholder="Pemindahan kebutuhan pembelajaran..." class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#7D1924] focus:outline-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="window.closeMutationModal()" class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
+          <button type="submit" class="rounded-xl bg-[#7D1924] px-4 py-2 text-sm font-bold text-white hover:bg-[#61131C]">Simpan Mutasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMPORT DATA CSV ==================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-3 sm:p-6 backdrop-blur-xs overflow-y-auto no-print">
+    <div class="my-auto w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="flex items-center justify-between bg-[#7D1924] px-5 py-4 text-white shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="file-up" class="h-5 w-5"></i>
+          <h3 class="text-base font-bold">Import Data Aset Massal (CSV)</h3>
+        </div>
+        <button onclick="window.closeImportModal()" class="rounded-lg p-1 text-white/80 hover:bg-white/10">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="rounded-xl border border-blue-200 bg-blue-50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-blue-900">
+            <p class="font-bold">Langkah Import Data:</p>
+            <p class="mt-0.5">1. Unduh template CSV resmi &rarr; 2. Isi data unit (pemisah koma <code>,</code> atau titik koma <code>;</code>) &rarr; 3. Unggah &amp; periksa pratinjau &rarr; 4. Klik <b>Konfirmasi Import</b>. Nomor urut &amp; Kode Aset akan dibuat otomatis berurutan per unit berdasarkan <code>tanggalPerolehan</code>.</p>
+          </div>
+          <button type="button" onclick="window.downloadImportTemplate()" class="shrink-0 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm">
+            <i data-lucide="download" class="h-4 w-4"></i> Download Template CSV/Excel
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="cursor-pointer inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-[#7D1924]/40 bg-[#F9ECEE]/50 px-5 py-3 text-sm font-semibold text-[#7D1924] hover:bg-[#F9ECEE] transition">
+            <i data-lucide="upload-cloud" class="h-5 w-5"></i>
+            <span id="import-file-label">Pilih File CSV (.csv)</span>
+            <input type="file" id="import-csv-file" accept=".csv,text/csv" class="hidden" />
+          </label>
+          <div id="import-summary" class="text-xs text-gray-600"></div>
+        </div>
+
+        <div id="import-preview-wrap" class="hidden rounded-xl border border-gray-200 overflow-hidden">
+          <div class="bg-gray-100 px-4 py-2 text-xs font-bold text-gray-700 flex items-center justify-between">
+            <span>Pratinjau Data yang Akan Diimport</span>
+            <span id="import-valid-count" class="text-emerald-700"></span>
+          </div>
+          <div class="overflow-x-auto max-h-72">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-gray-50 text-gray-600 border-b border-gray-200 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">#</th>
+                  <th class="px-3 py-2">Status</th>
+                  <th class="px-3 py-2">Calon Kode Aset</th>
+                  <th class="px-3 py-2">Nama Barang</th>
+                  <th class="px-3 py-2">Unit / Kat / Sub</th>
+                  <th class="px-3 py-2">Tgl Perolehan</th>
+                  <th class="px-3 py-2">Sumber Dana</th>
+                  <th class="px-3 py-2 text-right">Harga Beli</th>
+                  <th class="px-3 py-2 text-right">Nilai Aset</th>
+                  <th class="px-3 py-2">Jalur</th>
+                </tr>
+              </thead>
+              <tbody id="import-preview-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3 shrink-0">
+        <button type="button" onclick="window.closeImportModal()" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">Batal</button>
+        <button type="button" id="import-confirm-btn" disabled onclick="window.executeImport()" class="flex items-center gap-2 rounded-xl bg-[#7D1924] px-5 py-2 text-sm font-bold text-white hover:bg-[#61131C] disabled:opacity-40 disabled:cursor-not-allowed shadow-sm">
+          <i data-lucide="check-circle" class="h-4 w-4"></i> Konfirmasi Import
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN MODULE SCRIPT ==================== -->
+  <script type="module">
+    // 1. SAKLAR MODE & FIREBASE CONFIG
+    const IS_PREVIEW = true; // Ubah ke false saat deploy ke produksi
+    const firebaseConfig = {
+      apiKey: "API_KEY_ANDA",
+      authDomain: "PROJECT_ID.firebaseapp.com",
+      projectId: "PROJECT_ID",
+      storageBucket: "PROJECT_ID.appspot.com",
+      messagingSenderId: "SENDER_ID",
+      appId: "APP_ID"
+    };
+
+    // Firebase SDK imports (only initialized when IS_PREVIEW === false)
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    let app = null, auth = null, db = null;
+    if (!IS_PREVIEW) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    // Register Service Worker via Blob
+    if ('serviceWorker' in navigator) {
+      try {
+        const swCode = `
+          self.addEventListener('install', e => self.skipWaiting());
+          self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', e => {});
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+      } catch (e) {}
+    }
+
+    // 2. DATA REFERENSI RESMI PERPENAS BANYUWANGI
+    const DEFAULT_UNITS = [
+      { code: "01", name: "Perpenas 17 Agustus 1945 Banyuwangi", level: "Non-Unit/Yayasan" },
+      { code: "02", name: "TK Siwi Peni Cluring", level: "TK" },
+      { code: "03", name: "TK Siwi Peni 1 Banyuwangi", level: "TK" },
+      { code: "04", name: "TK Siwi Peni 2 Banyuwangi", level: "TK" },
+      { code: "05", name: "KB/TK Askara Banyuwangi", level: "TK/KB" },
+      { code: "06", name: "SMP 17 Agustus 1945 Cluring", level: "SMP" },
+      { code: "07", name: "SMP 17 Agustus 1945 Tegaldlimo", level: "SMP" },
+      { code: "08", name: "SMP 17 Agustus 1945 Glenmore", level: "SMP" },
+      { code: "09", name: "SMK Sritanjung Banyuwangi", level: "SMK" },
+      { code: "10", name: "SMK 17 Agustus 1945 Cluring", level: "SMK" },
+      { code: "11", name: "SMK 17 Agustus 1945 Tegaldlimo", level: "SMK" },
+      { code: "12", name: "SMK 17 Agustus 1945 Genteng", level: "SMK" },
+      { code: "13", name: "Universitas 17 Agustus 1945 Banyuwangi", level: "PT" }
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { code: "01", name: "Tanah dan Bangunan", subs: [
+        ["01","Tanah"],["02","Gedung Pendidikan"],["03","Gedung Kantor"],["04","Gedung Penunjang Pendidikan"],["05","Bangunan Ibadah"],["06","Bangunan Olahraga"],["07","Bangunan Usaha dan Kantin"],["08","Bangunan Hunian"],["09","Bangunan Sanitasi"],["10","Bangunan Penyimpanan"],["11","Bangunan Keamanan"],["12","Bangunan dan Prasarana Lingkungan"],["99","Bangunan dan Aset Tanah Lainnya"]
+      ]},
+      { code: "02", name: "Mabelair/Perabot", subs: [
+        ["01","Meja"],["02","Kursi dan Tempat Duduk"],["03","Lemari dan Perabot Penyimpanan"],["04","Rak"],["05","Papan Tulis dan Papan Informasi"],["06","Tempat Tidur dan Perlengkapannya"],["07","Partisi dan Pembatas Ruangan"],["99","Mebelair/Perabot Lainnya"]
+      ]},
+      { code: "03", name: "Peralatan Elektronik dan Komputer", subs: [
+        ["01","Komputer dan Laptop"],["02","Perangkat dan Aksesori Komputer"],["03","Perangkat Penyimpanan Data"],["04","Perangkat Jaringan Komputer"],["05","Perangkat Cetak dan Pemindaian"],["06","Perangkat Proyeksi dan Presentasi"],["07","Perangkat Audio"],["08","Perangkat Video, Fotografi dan Visual"],["09","Perangkat Komunikasi"],["10","Perangkat Elektronik Pembelajaran"],["11","Perangkat Elektronik Umum dan Display"],["99","Peralatan Elektronik dan Komputer Lainnya"]
+      ]},
+      { code: "04", name: "Peralatan Pembelajaran", subs: [
+        ["01","Alat Peraga Pendidikan Umum"],["02","Alat Peraga Pembelajaran Mata Pelajaran"],["03","Alat Peraga Pendidikan Anak Usia Dini"],["04","Alat Peraga Seni dan Kreativitas"],["05","Alat Peraga Pendidikan Jasmani"],["06","Kit dan Modul Praktik Pembelajaran"],["07","Alat Praktik dan Demonstrasi Pembelajaran"],["08","Media Pembelajaran Non-Elektronik"],["09","Peralatan Evaluasi dan Pengujian Pembelajaran"],["99","Peralatan Pembelajaran Lainnya"]
+      ]},
+      { code: "05", name: "Peralatan Olahraga", subs: [
+        ["01","Peralatan Sepak Bola"],["02","Peralatan Bola Voli"],["03","Peralatan Bola Basket"],["04","Peralatan Olahraga Raket"],["05","Peralatan Atletik"],["06","Peralatan Senam"],["07","Peralatan Bela Diri"],["08","Peralatan Panjat Tebing"],["09","Peralatan Renang"],["10","Peralatan Permainan dan Olahraga Rekreasi"],["11","Peralatan Kebugaran dan Fitness"],["12","Peralatan Pendukung dan Perawatan Olahraga"],["99","Peralatan Olahraga Lainnya"]
+      ]},
+      { code: "06", name: "Peralatan Laboratorium", subs: [
+        ["01","Peralatan Laboratorium Biologi dan Mikrobiologi"],["02","Peralatan Laboratorium Kimia"],["03","Peralatan Laboratorium Fisika"],["04","Peralatan Pengukuran dan Pengujian Laboratorium"],["05","Peralatan Pemanasan dan Pendinginan Laboratorium"],["06","Peralatan Preparasi dan Pengolahan Sampel"],["07","Peralatan Sterilisasi dan Sanitasi Laboratorium"],["08","Peralatan Keselamatan Laboratorium"],["09","Peralatan Laboratorium Lingkungan"],["10","Peralatan Laboratorium Teknik dan Kejuruan"],["99","Peralatan Laboratorium Lainnya"]
+      ]},
+      { code: "07", name: "Peralatan Kesenian", subs: [
+        ["01","Peralatan Seni Musik"],["02","Peralatan Seni Tari"],["03","Peralatan Seni Teater dan Drama"],["04","Peralatan Seni Rupa dan Lukis"],["05","Peralatan Seni Kriya dan Kerajinan"],["06","Peralatan Tata Rias dan Kostum Pertunjukan"],["07","Peralatan Panggung dan Pertunjukan"],["99","Peralatan Kesenian Lainnya"]
+      ]},
+      { code: "08", name: "Peralatan Kebersihan", subs: [
+        ["01","Peralatan Kebersihan Manual"],["02","Mesin dan Peralatan Pembersih"],["03","Peralatan Pengelolaan dan Pengangkutan Sampah"],["04","Peralatan Kebersihan Toilet dan Sanitasi"],["05","Peralatan Laundry dan Pencucian"],["06","Peralatan Housekeeping dan Pengangkutan Perlengkapan"],["99","Peralatan Kebersihan Lainnya"]
+      ]},
+      { code: "09", name: "Peralatan Keamanan dan K3", subs: [
+        ["01","Peralatan Pemadam Kebakaran"],["02","Peralatan Sistem Keamanan dan Pengawasan"],["03","Peralatan Keselamatan Kerja (K3)"],["04","Peralatan Pertolongan Pertama (P3K)"],["05","Peralatan Evakuasi dan Penyelamatan"],["06","Peralatan Keselamatan Lalu Lintas dan Parkir"],["99","Peralatan Keamanan dan K3 Lainnya"]
+      ]},
+      { code: "10", name: "Peralatan Kantor dan Tata Usaha", subs: [
+        ["01","Peralatan Administrasi dan Tata Usaha"],["02","Peralatan Pengarsipan dan Dokumentasi"],["03","Peralatan Rapat dan Presentasi Non-Elektronik"],["04","Peralatan Pelayanan dan Penerimaan Tamu"],["99","Peralatan Kantor dan Tata Usaha Lainnya"]
+      ]},
+      { code: "11", name: "Peralatan Utilitas", subs: [
+        ["01","Peralatan Penyediaan, Pemompaan dan Penampungan Air"],["02","Peralatan Pengolahan dan Penyaringan Air"],["03","Peralatan Pendingin, Pemanas dan Sirkulasi Udara"],["04","Peralatan Gas dan Bahan Bakar"],["05","Peralatan Pengelolaan Air Limbah"],["06","Peralatan dan Perlengkapan Sanitasi"],["99","Peralatan Utilitas Lainnya"]
+      ]},
+      { code: "12", name: "Kendaraan", subs: [
+        ["01","Kendaraan Penumpang"],["02","Kendaraan Angkutan Penumpang"],["03","Kendaraan Angkutan Barang"],["04","Kendaraan Roda Dua"],["05","Kendaraan Roda Tiga"],["06","Kendaraan Khusus Operasional"],["07","Kendaraan Tidak Bermotor"],["08","Kendaraan Alat Berat dan Alat Angkut Bermotor"],["99","Kendaraan Lainnya"]
+      ]},
+      { code: "13", name: "Peralatan Bengkel dan Pertukangan", subs: [
+        ["01","Peralatan Pertukangan Kayu"],["02","Mesin dan Peralatan Pengolahan Kayu"],["03","Peralatan Pertukangan Logam"],["04","Mesin dan Peralatan Pengolahan Logam"],["05","Peralatan Pengelasan dan Pemotongan"],["06","Perkakas Tangan dan Peralatan Kerja Umum"],["07","Mesin Perkakas Portabel"],["08","Peralatan Pengukuran dan Penandaan Bengkel"],["09","Peralatan Perakitan dan Perbaikan Mekanik"],["10","Peralatan Pendukung dan Utilitas Bengkel"],["11","Peralatan Diagnostik dan Pemindaian Kendaraan"],["12","Peralatan Pengangkatan Kendaraan"],["13","Peralatan Servis Ban dan Spooring"],["99","Peralatan Bengkel dan Pertukangan Lainnya"]
+      ]},
+      { code: "14", name: "Peralatan Dapur dan Kantin", subs: [
+        ["01","Peralatan Memasak dan Pengolahan Panas"],["02","Peralatan Memasak Manual dan Perlengkapan Masak"],["03","Peralatan Persiapan dan Pengolahan Bahan Makanan"],["04","Peralatan Penyajian Makanan dan Minuman"],["05","Peralatan Makan dan Minum"],["06","Peralatan Penyimpanan Bahan Makanan"],["07","Peralatan Pencucian dan Kebersihan Dapur"],["08","Peralatan Pengukuran dan Penakaran Bahan Makanan"],["99","Peralatan Dapur dan Kantin Lainnya"]
+      ]},
+      { code: "15", name: "Peralatan Ukur dan Pengujian", subs: [
+        ["01","Peralatan Pengukuran Panjang dan Dimensi"],["02","Peralatan Pengukuran Berat dan Massa"],["03","Peralatan Pengukuran Kondisi Lingkungan"],["04","Peralatan Pengukuran Tekanan dan Vakum"],["05","Peralatan Pengukuran Kecepatan dan Aliran"],["06","Peralatan Pengujian Material dan Mekanik"],["07","Peralatan Pengujian Kendaraan dan Mesin"],["08","Peralatan Pengujian Jaringan dan Telekomunikasi"],["09","Peralatan Inspeksi dan Pengujian Umum"],["99","Peralatan Ukur dan Pengujian Lainnya"]
+      ]},
+      { code: "16", name: "Peralatan Teknik dan Pemeliharaan", subs: [
+        ["01","Peralatan Pemeliharaan Bangunan"],["02","Peralatan Pengecatan dan Finishing"],["03","Peralatan Perbaikan Plumbing dan Sanitasi"],["04","Peralatan Pemeliharaan Taman dan Lanskap"],["05","Peralatan Pemeliharaan dan Perbaikan Fasilitas"],["06","Peralatan Pemeliharaan Khusus"],["99","Peralatan Teknik dan Pemeliharaan Lainnya"]
+      ]},
+      { code: "17", name: "Peralatan Listrik dan Instalasi", subs: [
+        ["01","Peralatan Distribusi dan Pengendalian Listrik"],["02","Peralatan Instalasi dan Pengawatan Listrik"],["03","Peralatan Penyambungan dan Konektivitas Listrik"],["04","Peralatan Penerangan dan Aksesori Listrik"],["05","Peralatan Proteksi dan Pengamanan Kelistrikan"],["06","Peralatan Pendukung dan Cadangan Kelistrikan"],["99","Peralatan Listrik dan Instalasi Lainnya"]
+      ]},
+      { code: "18", name: "Perlengkapan Identitas, Informasi dan Dekorasi", subs: [
+        ["01","Atribut Kehormatan dan Identitas Negara"],["02","Identitas dan Atribut Kelembagaan"],["03","Papan Informasi, Petunjuk dan Penanda"],["04","Media Publikasi dan Informasi Visual"],["05","Perlengkapan Dekorasi dan Hiasan Ruangan"],["06","Foto, Dokumentasi dan Kenang-kenangan Kelembagaan"],["99","Perlengkapan Identitas, Informasi dan Dekorasi Lainnya"]
+      ]},
+      { code: "19", name: "Koleksi Buku dan Bahan Pustaka", subs: [
+        ["01","Buku Pelajaran dan Pendidikan"],["02","Koleksi Buku Bacaan Umum"],["03","Terbitan Berkala dan Majalah"],["04","Bahan Pustaka Khusus dan Sejarah"],["05","Bahan Pustaka Nonbuku"],["99","Koleksi Buku dan Bahan Pustaka Lainnya"]
+      ]},
+      { code: "20", name: "Peralatan Kasir dan Transaksi Keuangan", subs: [
+        ["01","Peralatan Transaksi Pembayaran Elektronik"],["02","Peralatan Penyimpanan Uang Kasir"],["03","Peralatan Pencatatan Transaksi Kasir"],["04","Peralatan Pendukung Sistem POS"],["99","Peralatan Kasir dan Transaksi Keuangan Lainnya"]
+      ]},
+      { code: "21", name: "Perlengkapan Linen dan Akomodasi", subs: [
+        ["01","Perlengkapan Linen Tempat Tidur"],["02","Perlengkapan Linen Kamar Mandi"],["03","Perlengkapan Linen Meja dan Ruang Makan"],["04","Perlengkapan Tekstil Interior Akomodasi"],["05","Perlengkapan Kamar Tamu dan Penataan Kamar"],["99","Perlengkapan Linen dan Akomodasi Lainnya"]
+      ]},
+      { code: "22", name: "Peralatan Instalasi Jaringan Telekomunikasi dan Fiber Optik", subs: [
+        ["01","Peralatan Instalasi, Penyambungan dan Pemeliharaan Fiber Optik"],["02","Peralatan Penarikan dan Penataan Kabel Telekomunikasi"],["03","Peralatan Instalasi dan Terminasi Kabel Jaringan Tembaga"],["99","Peralatan Instalasi Jaringan Telekomunikasi dan Fiber Optik Lainnya"]
+      ]},
+      { code: "23", name: "Perlengkapan Ibadah dan Keagamaan", subs: [
+        ["01","Perlengkapan Pakaian Ibadah"],["02","Perlengkapan Salat dan Ibadah"],["03","Perlengkapan Kitab Suci dan Bacaan Keagamaan"],["04","Perlengkapan Pendukung Ibadah"],["05","Perlengkapan Kegiatan Keagamaan"],["99","Perlengkapan Ibadah dan Keagamaan Lainnya"]
+      ]}
+    ];
+
+    const DEFAULT_SUMBER_DANA = ["PERPENAS", "BOS", "BPOPP", "BANTAH", "HIBAH"];
+
+    // 3. STATE APLIKASI
+    const state = {
+      currentUser: null,
+      role: 'admin', // 'admin' | 'staf'
+      currentView: 'dashboard',
+      units: structuredClone(DEFAULT_UNITS),
+      categories: structuredClone(DEFAULT_CATEGORIES),
+      sumberDana: [...DEFAULT_SUMBER_DANA],
+      unitCounters: {}, // { "09": 5, "10": 1, ... }
+      assets: [],
+      mutations: [],
+      users: [],
+      filters: {
+        search: '',
+        unit: '',
+        kategori: '',
+        sumberDana: '',
+        statusLabelisasi: '',
+        kondisi: ''
+      },
+      labelEditor: {
+        assetId: '',
+        brandText: 'perpenas',
+        badgeText: 'INVENTARIS ASET',
+        sumberDana: 'PERPENAS',
+        tahun: '2006',
+        kodeAset: '00005/09/12/01/PERPENAS/2006',
+        printerProfile: 'default' // default | thermal_58 | sticker_80 | a4_grid
+      },
+      pendingImportRows: [],
+      charts: { donut: null, bar: null },
+      barFilterUnit: ''
+    };
+
+    // Preview Seed Data (ONLY 2 dummy assets when IS_PREVIEW === true)
+    if (IS_PREVIEW) {
+      state.unitCounters = { "09": 5, "10": 1 };
+      state.users = [
+        { id: 'u1', username: 'staf09', password: 'staf123', nama: 'Budi Santoso (Staf)', unitKode: '09', aktif: true }
+      ];
+      state.assets = [
+        {
+          id: 'demo-1',
+          noUrut: 5,
+          kodeUnitAsal: '09',
+          namaUnit: 'SMK Sritanjung Banyuwangi',
+          kategoriKode: '12',
+          kategori: 'Kendaraan',
+          subKategoriKode: '01',
+          subKategori: 'Kendaraan Penumpang',
+          namaBarang: 'Toyota Avanza Operasional',
+          lokasiBarang: 'Garasi Utama Kampus',
+          tanggalPerolehan: '2006-05-12',
+          sumberDana: 'PERPENAS',
+          hargaBeli: 185000000,
+          nilaiAset: 95000000,
+          jumlahBarang: 1,
+          kondisi: 'Baik',
+          keterangan: 'Unit operasional harian SMK Sritanjung',
+          merk: 'Toyota',
+          type: 'Avanza 1.3 G',
+          model: 'MPV',
+          warna: 'Hitam Metalik',
+          dokumentasi: 'BPKB & STNK di Arsip Yayasan',
+          fotoBarang: '',
+          kodeReferensi: 'SPK-09/2006/001',
+          mutasi: 'Belum pernah mutasi',
+          tanggalRegistrasi: '2006-05-15',
+          nomorRegistrasi: '00005/09/12/01/PERPENAS/2006',
+          kodeAset: '00005/09/12/01/PERPENAS/2006',
+          statusLabelisasi: 'Individual',
+          lastUpdate: new Date().toISOString()
+        },
+        {
+          id: 'demo-2',
+          noUrut: 1,
+          kodeUnitAsal: '10',
+          namaUnit: 'SMK 17 Agustus 1945 Cluring',
+          kategoriKode: '03',
+          kategori: 'Peralatan Elektronik dan Komputer',
+          subKategoriKode: '01',
+          subKategori: 'Komputer dan Laptop',
+          namaBarang: 'Laptop ASUS VivoBook 14',
+          lokasiBarang: 'Lab Komputer 1',
+          tanggalPerolehan: '2025-11-20',
+          sumberDana: 'BOS',
+          hargaBeli: 8500000,
+          nilaiAset: 8000000,
+          jumlahBarang: 1,
+          kondisi: 'Baik',
+          keterangan: 'Inventaris praktikum siswa TKJ',
+          merk: 'ASUS',
+          type: 'A1400EA',
+          model: 'Ultrabook',
+          warna: 'Silver',
+          dokumentasi: 'BAST BOS Tahap 2',
+          fotoBarang: '',
+          kodeReferensi: 'BOS/2025/10/01',
+          mutasi: 'Belum pernah mutasi',
+          tanggalRegistrasi: '2025-11-22',
+          nomorRegistrasi: '00001/10/03/01/BOS/2025',
+          kodeAset: '00001/10/03/01/BOS/2025',
+          statusLabelisasi: 'Kelompok',
+          lastUpdate: new Date().toISOString()
+        }
+      ];
+    }
+
+    // 4. UTILITIES
+    const formatNumberComma = (num) => {
+      const n = Number(String(num ?? 0).replace(/[^0-9.-]/g, '')) || 0;
+      return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    };
+    const parseNumberComma = (val) => {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      const cleaned = String(val ?? '').replace(/[^0-9-]/g, '');
+      return Number(cleaned) || 0;
+    };
+    const formatIDR = (num) => 'Rp ' + formatNumberComma(num);
+    const pad2 = (n) => String(n).replace(/\D/g, '').padStart(2, '0').slice(-2);
+    const pad5 = (n) => String(n).padStart(5, '0');
+    const getYear = (dateStr) => (dateStr ? dateStr.slice(0, 4) : String(new Date().getFullYear()));
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    function attachCommaFormatter(inputEl) {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', () => {
+        const raw = inputEl.value.replace(/[^0-9]/g, '');
+        inputEl.value = raw ? Number(raw).toLocaleString('en-US') : '0';
+      });
+    }
+    attachCommaFormatter(document.getElementById('f-hargaBeli'));
+    attachCommaFormatter(document.getElementById('f-nilaiAset'));
+
+    function calcLamaPemakaian(dateStr) {
+      if (!dateStr) return '-';
+      const start = new Date(dateStr);
+      const now = new Date();
+      let years = now.getFullYear() - start.getFullYear();
+      let months = now.getMonth() - start.getMonth();
+      if (months < 0) { years--; months += 12; }
+      if (years < 0) return '0 Thn 0 Bln';
+      return `${years} Thn ${months} Bln`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        error: 'bg-red-700 text-white border-red-600',
+        info: 'bg-gray-900 text-white border-gray-800'
+      };
+      el.className = `pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function showConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); okBtn.onclick = null; cancelBtn.onclick = null; };
+      cancelBtn.onclick = cleanup;
+      okBtn.onclick = () => { cleanup(); onConfirm(); };
+    }
+
+    function getNextSeqForUnit(unitKode) {
+      const current = Number(state.unitCounters[unitKode] || 0);
+      return current + 1;
+    }
+
+    function buildAssetCode(seqNum, unitKode, katKode, subKode, sd, dateStr) {
+      return `${pad5(seqNum)}/${unitKode}/${katKode}/${subKode}/${sd}/${getYear(dateStr)}`;
+    }
+
+    // 5. FIRESTORE SYNC (Only when IS_PREVIEW === false)
+    async function loadProductionData() {
+      if (IS_PREVIEW || !db) return;
+      try {
+        const [assetsSnap, countersSnap, mutSnap, usersSnap] = await Promise.all([
+          getDocs(collection(db, 'assets')),
+          getDocs(collection(db, 'unit_counters')),
+          getDocs(collection(db, 'asset_mutations')),
+          getDocs(collection(db, 'users'))
+        ]);
+        state.assets = assetsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.unitCounters = {};
+        countersSnap.docs.forEach(d => { state.unitCounters[d.id] = d.data().lastSeq || 0; });
+        state.mutations = mutSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        state.users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      } catch (err) {
+        showToast('Gagal memuat data Firestore: ' + err.message, 'error');
+      }
+    }
+
+    // 6. AUTH & LOGIN LOGIC
+    let loginTab = 'admin';
+    function setupLoginUI() {
+      const tabAdmin = document.getElementById('tab-admin');
+      const tabStaf = document.getElementById('tab-staf');
+      const adminFields = document.getElementById('admin-fields');
+      const stafFields = document.getElementById('staf-fields');
+      const demoBox = document.getElementById('demo-creds-box');
+      const demoText = document.getElementById('demo-creds-text');
+
+      if (IS_PREVIEW) {
+        document.getElementById('login-preview-badge').classList.remove('hidden');
+        document.getElementById('sidebar-preview-badge').classList.remove('hidden');
+        document.getElementById('topbar-preview-pill').classList.remove('hidden');
+        demoBox.classList.remove('hidden');
+      }
+
+      tabAdmin.onclick = () => {
+        loginTab = 'admin';
+        tabAdmin.className = 'login-tab-btn rounded-lg bg-white py-2 text-xs sm:text-sm font-semibold text-[#7D1924] shadow-sm transition';
+        tabStaf.className = 'login-tab-btn rounded-lg py-2 text-xs sm:text-sm font-semibold text-gray-500 hover:text-gray-700 transition';
+        adminFields.classList.remove('hidden');
+        stafFields.classList.add('hidden');
+        demoText.innerHTML = 'Admin: <b>admin@perpenas.sch.id</b> / <b>admin123</b>';
+      };
+
+      tabStaf.onclick = () => {
+        loginTab = 'staf';
+        tabStaf.className = 'login-tab-btn rounded-lg bg-white py-2 text-xs sm:text-sm font-semibold text-[#7D1924] shadow-sm transition';
+        tabAdmin.className = 'login-tab-btn rounded-lg py-2 text-xs sm:text-sm font-semibold text-gray-500 hover:text-gray-700 transition';
+        stafFields.classList.remove('hidden');
+        adminFields.classList.add('hidden');
+        demoText.innerHTML = 'Staf: <b>staf09</b> / <b>staf123</b>';
+      };
+
+      document.getElementById('login-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-error');
+        errEl.classList.add('hidden');
+        const password = document.getElementById('login-password').value.trim();
+
+        if (loginTab === 'admin') {
+          const email = document.getElementById('login-email').value.trim();
+          if (IS_PREVIEW) {
+            if (email === 'admin@perpenas.sch.id' && password === 'admin123') {
+              enterApp({ name: 'Administrator Yayasan', email, role: 'admin', unitKode: '' });
+            } else {
+              errEl.textContent = 'Email atau password demo salah. Gunakan admin@perpenas.sch.id / admin123';
+              errEl.classList.remove('hidden');
+            }
+          } else {
+            try {
+              const cred = await signInWithEmailAndPassword(auth, email, password);
+              await loadProductionData();
+              enterApp({ name: cred.user.displayName || 'Administrator', email: cred.user.email, role: 'admin', unitKode: '' });
+            } catch (err) {
+              errEl.textContent = 'Login Admin gagal: ' + err.message;
+              errEl.classList.remove('hidden');
+            }
+          }
+        } else {
+          const username = document.getElementById('login-username').value.trim();
+          if (IS_PREVIEW) {
+            const found = state.users.find(u => u.username === username && u.password === password && u.aktif !== false);
+            if (found) {
+              enterApp({ name: found.nama, username: found.username, role: 'staf', unitKode: found.unitKode || '' });
+            } else {
+              errEl.textContent = 'Username atau password staf demo salah. Gunakan staf09 / staf123';
+              errEl.classList.remove('hidden');
+            }
+          } else {
+            try {
+              const q = query(collection(db, 'users'), where('username', '==', username), where('password', '==', password));
+              const snap = await getDocs(q);
+              if (snap.empty) {
+                errEl.textContent = 'Username atau password staf tidak ditemukan.';
+                errEl.classList.remove('hidden');
+                return;
+              }
+              const u = snap.docs[0].data();
+              if (u.aktif === false) {
+                errEl.textContent = 'Akun staf ini sedang dinonaktifkan.';
+                errEl.classList.remove('hidden');
+                return;
+              }
+              await loadProductionData();
+              enterApp({ name: u.nama || username, username, role: 'staf', unitKode: u.unitKode || '' });
+            } catch (err) {
+              errEl.textContent = 'Gagal memvalidasi staf: ' + err.message;
+              errEl.classList.remove('hidden');
+            }
+          }
+        }
+      };
+    }
+
+    function enterApp(user) {
+      state.currentUser = user;
+      state.role = user.role;
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('user-display-name').textContent = user.name;
+      document.getElementById('user-display-role').textContent = user.role === 'admin' ? 'Admin Yayasan' : `Staf Unit ${user.unitKode || ''}`;
+      document.getElementById('user-avatar-initials').textContent = user.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
+      renderSidebar();
+      navigateTo('dashboard');
+      lucide.createIcons();
+    }
+
+    document.getElementById('logout-btn').onclick = () => {
+      showConfirm('Keluar Aplikasi', 'Anda yakin ingin keluar dari SIMA Perpenas?', async () => {
+        if (!IS_PREVIEW && auth) { try { await signOut(auth); } catch (e) {} }
+        state.currentUser = null;
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+      });
+    };
+
+    // 7. NAVIGATION & SIDEBAR
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'home' },
+      { id: 'assets', label: 'Data Aset Barang', icon: 'box' },
+      { id: 'generator', label: 'Generator Kode', icon: 'hash' },
+      { id: 'labels', label: 'Cetak Label', icon: 'printer' },
+      { id: 'mutations', label: 'Mutasi Aset', icon: 'arrow-left-right' },
+      { id: 'reports', label: 'Pelaporan', icon: 'bar-chart-3' },
+      { id: 'settings', label: 'Pengaturan', icon: 'settings', adminOnly: true }
+    ];
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      nav.innerHTML = NAV_ITEMS
+        .filter(item => !item.adminOnly || state.role === 'admin')
+        .map(item => {
+          const active = state.currentView === item.id;
+          return `
+            <button onclick="window.navigateTo('${item.id}')" class="w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${active ? 'bg-white/20 text-white font-semibold shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'}">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span class="truncate">${item.label}</span>
+            </button>
+          `;
+        }).join('');
+      lucide.createIcons();
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').onclick = () => {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    };
+    document.getElementById('close-sidebar-btn').onclick = closeMobileSidebar;
+    document.getElementById('sidebar-backdrop').onclick = closeMobileSidebar;
+
+    window.navigateTo = function(view) {
+      state.currentView = view;
+      closeMobileSidebar();
+      renderSidebar();
+
+      document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+        if (btn.dataset.view === view) {
+          btn.classList.add('text-[#7D1924]');
+          btn.classList.remove('text-gray-500');
+        } else {
+          btn.classList.remove('text-[#7D1924]');
+          btn.classList.add('text-gray-500');
+        }
+      });
+
+      const container = document.getElementById('view-container');
+      const notifCount = state.assets.filter(a => a.kondisi !== 'Baik').length;
+      document.getElementById('notif-badge').textContent = notifCount;
+
+      if (view === 'dashboard') renderDashboard(container);
+      else if (view === 'assets') renderAssetsView(container);
+      else if (view === 'generator') renderGeneratorView(container);
+      else if (view === 'labels') renderLabelsView(container);
+      else if (view === 'mutations') renderMutationsView(container);
+      else if (view === 'reports') renderReportsView(container);
+      else if (view === 'settings') renderSettingsView(container);
+
+      lucide.createIcons();
+    };
+
+    // 8. VIEW: DASHBOARD
+    function renderDashboard(el) {
+      const totalAset = state.assets.reduce((acc, a) => acc + (Number(a.jumlahBarang) || 1), 0);
+      const totalBaik = state.assets.filter(a => a.kondisi === 'Baik').reduce((acc, a) => acc + (Number(a.jumlahBarang) || 1), 0);
+      const totalPerhatian = totalAset - totalBaik;
+      const totalNilai = state.assets.reduce((acc, a) => acc + (Number(a.nilaiAset) || 0), 0);
+      const recent = [...state.assets].sort((a, b) => new Date(b.lastUpdate || b.tanggalRegistrasi) - new Date(a.lastUpdate || a.tanggalRegistrasi)).slice(0, 5);
+
+      el.innerHTML = `
+        <div class="space-y-5">
+          <!-- Hero Banner -->
+          <div class="hero-banner-bg relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-sm">
+            <div class="relative z-10 max-w-xl">
+              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Selamat Datang, ${state.currentUser?.name.split(' ')[0] || 'Admin'}!</h2>
+              <p class="mt-2 text-sm text-white/85 leading-relaxed">
+                Kelola aset Yayasan Pendidikan Perpenas 17 Agustus 1945 Banyuwangi di seluruh 13 unit dengan lebih mudah, transparan, dan akurat.
+              </p>
+              <div class="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold backdrop-blur-xs border border-white/20">
+                <i data-lucide="wallet" class="h-3.5 w-3.5"></i> Total Nilai Aset Tercatat: ${formatIDR(totalNilai)}
+              </div>
+            </div>
+            <div class="hidden md:flex absolute right-8 top-1/2 -translate-y-1/2 flex-col items-end opacity-25 pointer-events-none">
+              <i data-lucide="landmark" class="h-28 w-28 text-white"></i>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="rounded-2xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center gap-3.5">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F9ECEE] text-[#7D1924]">
+                  <i data-lucide="box" class="h-6 w-6"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-medium text-gray-500">Total Aset</p>
+                  <p class="text-2xl font-extrabold text-gray-900">${totalAset.toLocaleString('id-ID')}</p>
+                </div>
+              </div>
+              <div class="mt-3 h-1 w-full rounded-full bg-gray-100 overflow-hidden"><div class="h-full w-3/4 bg-[#7D1924] rounded-full"></div></div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center gap-3.5">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <i data-lucide="building-2" class="h-6 w-6"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-medium text-gray-500">Unit Pendidikan</p>
+                  <p class="text-2xl font-extrabold text-gray-900">${state.units.length}</p>
+                </div>
+              </div>
+              <div class="mt-3 h-1 w-full rounded-full bg-gray-100 overflow-hidden"><div class="h-full w-full bg-blue-600 rounded-full"></div></div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center gap-3.5">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <i data-lucide="check-circle-2" class="h-6 w-6"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-medium text-gray-500">Aset Baik</p>
+                  <p class="text-2xl font-extrabold text-gray-900">${totalBaik.toLocaleString('id-ID')}</p>
+                </div>
+              </div>
+              <div class="mt-3 h-1 w-full rounded-full bg-gray-100 overflow-hidden"><div class="h-full w-4/5 bg-emerald-600 rounded-full"></div></div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center gap-3.5">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                  <i data-lucide="alert-triangle" class="h-6 w-6"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-medium text-gray-500">Perlu Perhatian</p>
+                  <p class="text-2xl font-extrabold text-gray-900">${totalPerhatian.toLocaleString('id-ID')}</p>
+                </div>
+              </div>
+              <div class="mt-3 h-1 w-full rounded-full bg-gray-100 overflow-hidden"><div class="h-full w-1/3 bg-amber-500 rounded-full"></div></div>
+            </div>
+          </div>
+
+          <!-- Analytics & Quick Actions -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Donut Chart -->
+            <div class="lg:col-span-4 rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="pie-chart" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Rekap Aset per Kategori</h3>
+              </div>
+              <div class="p-4 flex-1 flex items-center justify-center min-h-[240px]">
+                <canvas id="chart-donut"></canvas>
+              </div>
+            </div>
+
+            <!-- Bar Chart -->
+            <div class="lg:col-span-5 rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+              <div class="bg-[#7D1924] px-4 py-2.5 text-white flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="bar-chart-2" class="h-4 w-4"></i>
+                  <h3 class="text-sm font-semibold">Aset per Unit Pendidikan</h3>
+                </div>
+                <select id="bar-filter-unit" class="rounded-lg bg-white px-2 py-1 text-xs font-semibold text-gray-800 focus:outline-none">
+                  <option value="">Semua Unit</option>
+                  ${state.units.map(u => `<option value="${u.code}" ${state.barFilterUnit === u.code ? 'selected' : ''}>${u.code} - ${u.name.replace('17 Agustus 1945 ', '')}</option>`).join('')}
+                </select>
+              </div>
+              <div class="p-4 flex-1 flex items-center justify-center min-h-[240px]">
+                <canvas id="chart-bar"></canvas>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="lg:col-span-3 rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="zap" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Aksi Cepat</h3>
+              </div>
+              <div class="p-4 flex flex-col gap-2.5 flex-1 justify-center">
+                <button onclick="window.openAddAssetModal()" class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-sm font-semibold text-gray-800 hover:border-[#7D1924] hover:bg-[#F9ECEE]/50 transition">
+                  <span class="flex items-center gap-2.5"><i data-lucide="plus-circle" class="h-4 w-4 text-[#7D1924]"></i> Tambah Aset</span>
+                  <i data-lucide="chevron-right" class="h-4 w-4 text-gray-400"></i>
+                </button>
+                <button onclick="window.navigateTo('assets')" class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-sm font-semibold text-gray-800 hover:border-[#7D1924] hover:bg-[#F9ECEE]/50 transition">
+                  <span class="flex items-center gap-2.5"><i data-lucide="search" class="h-4 w-4 text-[#7D1924]"></i> Cari Aset</span>
+                  <i data-lucide="chevron-right" class="h-4 w-4 text-gray-400"></i>
+                </button>
+                <button onclick="window.navigateTo('labels')" class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-sm font-semibold text-gray-800 hover:border-[#7D1924] hover:bg-[#F9ECEE]/50 transition">
+                  <span class="flex items-center gap-2.5"><i data-lucide="printer" class="h-4 w-4 text-[#7D1924]"></i> Cetak Label</span>
+                  <i data-lucide="chevron-right" class="h-4 w-4 text-gray-400"></i>
+                </button>
+                <button onclick="window.navigateTo('reports')" class="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2.5 text-sm font-semibold text-gray-800 hover:border-[#7D1924] hover:bg-[#F9ECEE]/50 transition">
+                  <span class="flex items-center gap-2.5"><i data-lucide="file-spreadsheet" class="h-4 w-4 text-[#7D1924]"></i> Laporan Aset</span>
+                  <i data-lucide="chevron-right" class="h-4 w-4 text-gray-400"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Assets Table -->
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="clock" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Aset Terbaru</h3>
+              </div>
+              <button onclick="window.navigateTo('assets')" class="rounded-lg bg-white/15 px-3 py-1 text-xs font-semibold hover:bg-white/25 transition">
+                Lihat Semua →
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Kode Aset</th>
+                    <th class="px-4 py-3 font-semibold">Nama Aset</th>
+                    <th class="px-4 py-3 font-semibold">Kategori</th>
+                    <th class="px-4 py-3 font-semibold">Unit Saat Ini</th>
+                    <th class="px-4 py-3 font-semibold">Tgl Perolehan</th>
+                    <th class="px-4 py-3 font-semibold">Sumber Dana</th>
+                    <th class="px-4 py-3 font-semibold text-center">Jalur</th>
+                    <th class="px-4 py-3 font-semibold text-center">Kondisi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${recent.length === 0 ? `
+                    <tr><td colspan="8" class="px-4 py-10 text-center text-gray-500">Belum ada data aset tercatat. Klik <b>Tambah Aset</b> untuk memulai.</td></tr>
+                  ` : recent.map(a => `
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-4 py-3 font-mono text-xs font-semibold text-[#7D1924] whitespace-nowrap">${a.kodeAset}</td>
+                      <td class="px-4 py-3 font-medium text-gray-900">${a.namaBarang}</td>
+                      <td class="px-4 py-3 text-gray-600">${a.kategoriKode} - ${a.kategori}</td>
+                      <td class="px-4 py-3 text-gray-600">${a.namaUnit}</td>
+                      <td class="px-4 py-3 text-gray-600 whitespace-nowrap">${a.tanggalPerolehan}</td>
+                      <td class="px-4 py-3 font-semibold text-gray-700">${a.sumberDana}</td>
+                      <td class="px-4 py-3 text-center"><span class="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-700">${a.statusLabelisasi}</span></td>
+                      <td class="px-4 py-3 text-center">${renderConditionBadge(a.kondisi)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('bar-filter-unit').onchange = (e) => {
+        state.barFilterUnit = e.target.value;
+        renderDashboardCharts();
+      };
+      renderDashboardCharts();
+    }
+
+    function renderConditionBadge(kondisi) {
+      if (kondisi === 'Baik') return `<span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Baik</span>`;
+      if (kondisi === 'Rusak Ringan') return `<span class="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">Rusak Ringan</span>`;
+      return `<span class="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">Rusak Berat</span>`;
+    }
+
+    function renderDashboardCharts() {
+      // Donut Chart
+      const catCounts = {};
+      state.assets.forEach(a => {
+        const key = a.kategori || 'Lainnya';
+        catCounts[key] = (catCounts[key] || 0) + (Number(a.jumlahBarang) || 1);
+      });
+      const donutLabels = Object.keys(catCounts);
+      const donutData = Object.values(catCounts);
+
+      if (state.charts.donut) state.charts.donut.destroy();
+      const dCtx = document.getElementById('chart-donut');
+      if (dCtx) {
+        state.charts.donut = new Chart(dCtx, {
+          type: 'doughnut',
+          data: {
+            labels: donutLabels.length ? donutLabels : ['Belum ada data'],
+            datasets: [{
+              data: donutData.length ? donutData : [1],
+              backgroundColor: ['#7D1924', '#2563EB', '#16A34A', '#D97706', '#EA580C', '#EAB308', '#6B7280'],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      // Bar Chart
+      const filteredUnits = state.barFilterUnit ? state.units.filter(u => u.code === state.barFilterUnit) : state.units.slice(0, 7);
+      const barLabels = filteredUnits.map(u => `${u.code}`);
+      const barData = filteredUnits.map(u => state.assets.filter(a => a.namaUnit === u.name || a.kodeUnitAsal === u.code).reduce((s, x) => s + (Number(x.jumlahBarang) || 1), 0));
+
+      if (state.charts.bar) state.charts.bar.destroy();
+      const bCtx = document.getElementById('chart-bar');
+      if (bCtx) {
+        state.charts.bar = new Chart(bCtx, {
+          type: 'bar',
+          data: {
+            labels: barLabels,
+            datasets: [{
+              label: 'Jumlah Aset',
+              data: barData,
+              backgroundColor: '#7D1924',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
+      }
+    }
+
+    // 9. VIEW: DATA ASET BARANG (CRUD LENGKAP)
+    function renderAssetsView(el) {
+      el.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-gray-900">Data Aset Barang</h2>
+              <p class="text-xs text-gray-500">Pencatatan terpusat dengan 25+ atribut &amp; 3 jalur labelisasi.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="window.openImportModal()" class="flex items-center gap-2 rounded-xl border border-[#7D1924] bg-white px-4 py-2.5 text-sm font-bold text-[#7D1924] shadow-xs hover:bg-[#F9ECEE] transition">
+                <i data-lucide="file-up" class="h-4 w-4"></i> Import Data
+              </button>
+              <button onclick="window.openAddAssetModal()" class="flex items-center gap-2 rounded-xl bg-[#7D1924] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#61131C] transition">
+                <i data-lucide="plus" class="h-4 w-4"></i> Tambah Aset Baru
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="rounded-2xl bg-white border border-gray-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <input type="text" id="flt-search" value="${state.filters.search}" placeholder="Cari kode / nama / lokasi..." class="lg:col-span-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs focus:border-[#7D1924] focus:bg-white focus:outline-none" />
+            <select id="flt-unit" class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs">
+              <option value="">Semua Unit</option>
+              ${state.units.map(u => `<option value="${u.code}" ${state.filters.unit === u.code ? 'selected' : ''}>${u.code} - ${u.name}</option>`).join('')}
+            </select>
+            <select id="flt-kat" class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs">
+              <option value="">Semua Kategori</option>
+              ${state.categories.map(c => `<option value="${c.code}" ${state.filters.kategori === c.code ? 'selected' : ''}>${c.code} - ${c.name}</option>`).join('')}
+            </select>
+            <select id="flt-jalur" class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs">
+              <option value="">Semua Jalur</option>
+              <option value="Individual" ${state.filters.statusLabelisasi === 'Individual' ? 'selected' : ''}>Individual</option>
+              <option value="Kelompok" ${state.filters.statusLabelisasi === 'Kelompok' ? 'selected' : ''}>Kelompok</option>
+              <option value="Non-Label" ${state.filters.statusLabelisasi === 'Non-Label' ? 'selected' : ''}>Non-Label</option>
+            </select>
+            <select id="flt-kondisi" class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs">
+              <option value="">Semua Kondisi</option>
+              <option value="Baik" ${state.filters.kondisi === 'Baik' ? 'selected' : ''}>Baik</option>
+              <option value="Rusak Ringan" ${state.filters.kondisi === 'Rusak Ringan' ? 'selected' : ''}>Rusak Ringan</option>
+              <option value="Rusak Berat" ${state.filters.kondisi === 'Rusak Berat' ? 'selected' : ''}>Rusak Berat</option>
+            </select>
+          </div>
+
+          <!-- Assets Table -->
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#7D1924] text-white">
+                  <tr>
+                    <th class="px-3.5 py-3 font-semibold">Kode Aset</th>
+                    <th class="px-3.5 py-3 font-semibold">Nama Barang</th>
+                    <th class="px-3.5 py-3 font-semibold">Unit &amp; Lokasi</th>
+                    <th class="px-3.5 py-3 font-semibold">Sumber Dana / Tgl</th>
+                    <th class="px-3.5 py-3 font-semibold text-right">Nilai Aset</th>
+                    <th class="px-3.5 py-3 font-semibold text-center">Jalur</th>
+                    <th class="px-3.5 py-3 font-semibold text-center">Kondisi</th>
+                    <th class="px-3.5 py-3 font-semibold text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="assets-table-body" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const drawRows = () => {
+        const q = state.filters.search.toLowerCase();
+        const filtered = state.assets.filter(a => {
+          if (q && !(String(a.kodeAset || '').toLowerCase().includes(q) || String(a.namaBarang || '').toLowerCase().includes(q) || String(a.lokasiBarang || '').toLowerCase().includes(q))) return false;
+          if (state.filters.unit && a.kodeUnitAsal !== state.filters.unit) return false;
+          if (state.filters.kategori && a.kategoriKode !== state.filters.kategori) return false;
+          if (state.filters.statusLabelisasi && a.statusLabelisasi !== state.filters.statusLabelisasi) return false;
+          if (state.filters.kondisi && a.kondisi !== state.filters.kondisi) return false;
+          return true;
+        });
+        const tbody = document.getElementById('assets-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = filtered.length === 0
+          ? `<tr><td colspan="8" class="px-4 py-10 text-center text-gray-500">Tidak ada data aset yang cocok dengan filter.</td></tr>`
+          : filtered.map(a => `
+            <tr class="hover:bg-gray-50">
+              <td class="px-3.5 py-3 font-mono font-bold text-[#7D1924] whitespace-nowrap">${a.kodeAset}</td>
+              <td class="px-3.5 py-3">
+                <p class="font-semibold text-gray-900">${a.namaBarang}</p>
+                <p class="text-[11px] text-gray-500">${a.kategoriKode}.${a.subKategoriKode} • ${a.merk || '-'} ${a.type || ''}</p>
+              </td>
+              <td class="px-3.5 py-3">
+                <p class="font-medium text-gray-800">${a.namaUnit}</p>
+                <p class="text-[11px] text-gray-500">${a.lokasiBarang}</p>
+              </td>
+              <td class="px-3.5 py-3 whitespace-nowrap">
+                <p class="font-semibold text-gray-700">${a.sumberDana}</p>
+                <p class="text-[11px] text-gray-500">${a.tanggalPerolehan}</p>
+              </td>
+              <td class="px-3.5 py-3 text-right font-mono font-semibold whitespace-nowrap">${formatIDR(a.nilaiAset)}</td>
+              <td class="px-3.5 py-3 text-center"><span class="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">${a.statusLabelisasi}</span></td>
+              <td class="px-3.5 py-3 text-center">${renderConditionBadge(a.kondisi)}</td>
+              <td class="px-3.5 py-3 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  ${a.statusLabelisasi !== 'Non-Label' ? `<button onclick="window.openLabelForAsset('${a.id}')" title="Cetak Label" class="rounded-lg bg-blue-50 p-1.5 text-blue-700 hover:bg-blue-100"><i data-lucide="printer" class="h-3.5 w-3.5"></i></button>` : ''}
+                  <button onclick="window.openMutationModal('${a.id}')" title="Mutasi Aset" class="rounded-lg bg-amber-50 p-1.5 text-amber-700 hover:bg-amber-100"><i data-lucide="arrow-left-right" class="h-3.5 w-3.5"></i></button>
+                  <button onclick="window.openEditAssetModal('${a.id}')" title="Edit" class="rounded-lg bg-emerald-50 p-1.5 text-emerald-700 hover:bg-emerald-100"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></button>
+                  <button onclick="window.deleteAsset('${a.id}')" title="Hapus" class="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+        lucide.createIcons();
+      };
+
+      document.getElementById('flt-search').oninput = (e) => { state.filters.search = e.target.value; drawRows(); };
+      document.getElementById('flt-unit').onchange = (e) => { state.filters.unit = e.target.value; drawRows(); };
+      document.getElementById('flt-kat').onchange = (e) => { state.filters.kategori = e.target.value; drawRows(); };
+      document.getElementById('flt-jalur').onchange = (e) => { state.filters.statusLabelisasi = e.target.value; drawRows(); };
+      document.getElementById('flt-kondisi').onchange = (e) => { state.filters.kondisi = e.target.value; drawRows(); };
+      drawRows();
+    }
+
+    // 10. VIEW: GENERATOR KODE ASET
+    function renderGeneratorView(el) {
+      el.innerHTML = `
+        <div class="space-y-5 max-w-4xl">
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Generator Kode &amp; Nomor Aset</h2>
+            <p class="text-xs text-gray-500">Susun kode resmi <code>XXXXX/XX/XX/XX/SD/YYYY</code> berdasarkan aturan Yayasan Perpenas.</p>
+          </div>
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Pilih Unit Asal</label>
+                <select id="gen-unit" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm">${state.units.map(u => `<option value="${u.code}">${u.code} - ${u.name}</option>`).join('')}</select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Sumber Dana</label>
+                <select id="gen-sd" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm">${state.sumberDana.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Kategori</label>
+                <select id="gen-kat" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm">${state.categories.map(c => `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('')}</select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Sub-Kategori (2 digit akhir)</label>
+                <select id="gen-sub" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Tanggal Perolehan</label>
+                <input type="date" id="gen-tgl" value="${todayStr()}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Jalur Inventaris</label>
+                <select id="gen-jalur" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm">
+                  <option value="Individual">Individual</option>
+                  <option value="Kelompok">Kelompok</option>
+                  <option value="Non-Label">Non-Label</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-[#F9ECEE] border border-[#7D1924]/25 p-5 text-center space-y-2">
+              <p class="text-xs font-semibold text-gray-600 uppercase tracking-wider">Hasil Kode Aset Berikutnya</p>
+              <p id="gen-result" class="text-xl sm:text-2xl font-mono font-extrabold text-[#7D1924] break-all">-</p>
+              <p id="gen-info" class="text-xs text-gray-600"></p>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+              <button type="button" id="gen-copy-btn" class="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                <i data-lucide="copy" class="h-4 w-4"></i> Salin Kode
+              </button>
+              <button type="button" id="gen-use-btn" class="rounded-xl bg-[#7D1924] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#61131C] flex items-center gap-2">
+                <i data-lucide="plus-circle" class="h-4 w-4"></i> Gunakan ke Form Tambah Aset
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const updateSub = () => {
+        const cat = state.categories.find(c => c.code === document.getElementById('gen-kat').value) || state.categories[0];
+        document.getElementById('gen-sub').innerHTML = cat.subs.map(([code, name]) => `<option value="${code}">${cat.code}${code} → ${code} - ${name}</option>`).join('');
+      };
+      const updateResult = () => {
+        const u = document.getElementById('gen-unit').value;
+        const k = document.getElementById('gen-kat').value;
+        const s = document.getElementById('gen-sub').value;
+        const sd = document.getElementById('gen-sd').value;
+        const tgl = document.getElementById('gen-tgl').value;
+        const seq = getNextSeqForUnit(u);
+        const code = buildAssetCode(seq, u, k, s, sd, tgl);
+        document.getElementById('gen-result').textContent = code;
+        document.getElementById('gen-info').textContent = `Nomor urut terakhir di Unit ${u}: ${pad5(state.unitCounters[u] || 0)} • Berikutnya: ${pad5(seq)}`;
+      };
+
+      updateSub(); updateResult();
+      document.getElementById('gen-kat').onchange = () => { updateSub(); updateResult(); };
+      ['gen-unit','gen-sub','gen-sd','gen-tgl'].forEach(id => { document.getElementById(id).onchange = updateResult; });
+      document.getElementById('gen-copy-btn').onclick = () => {
+        const txt = document.getElementById('gen-result').textContent;
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Kode aset disalin!', 'success'); } catch (e) {}
+        ta.remove();
+      };
+      document.getElementById('gen-use-btn').onclick = () => {
+        window.openAddAssetModal({
+          kodeUnitAsal: document.getElementById('gen-unit').value,
+          kategoriKode: document.getElementById('gen-kat').value,
+          subKategoriKode: document.getElementById('gen-sub').value,
+          sumberDana: document.getElementById('gen-sd').value,
+          tanggalPerolehan: document.getElementById('gen-tgl').value,
+          statusLabelisasi: document.getElementById('gen-jalur').value
+        });
+      };
+    }
+
+    // 11. VIEW: CETAK LABEL (QR + BARCODE + PRINTER PROFILE)
+    window.openLabelForAsset = function(assetId) {
+      const a = state.assets.find(x => x.id === assetId);
+      if (a) {
+        state.labelEditor.assetId = a.id;
+        state.labelEditor.sumberDana = a.sumberDana;
+        state.labelEditor.tahun = getYear(a.tanggalPerolehan);
+        state.labelEditor.kodeAset = a.kodeAset;
+      }
+      navigateTo('labels');
+    };
+
+    function renderLabelsView(el) {
+      const printableAssets = state.assets.filter(a => a.statusLabelisasi !== 'Non-Label');
+      const L = state.labelEditor;
+      el.innerHTML = `
+        <div class="space-y-5">
+          <div class="no-print flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-gray-900">Editor &amp; Cetak Label Aset</h2>
+              <p class="text-xs text-gray-500">Hanya aset berstatus <b>Individual</b> atau <b>Kelompok</b> yang dapat dicetak sebagai label.</p>
+            </div>
+            <button onclick="window.printLabelWithProfile()" class="flex items-center gap-2 rounded-xl bg-[#7D1924] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#61131C]">
+              <i data-lucide="printer" class="h-4 w-4"></i> Cetak Label Sekarang
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Editor Controls -->
+            <div class="no-print lg:col-span-5 rounded-2xl bg-white border border-gray-200 shadow-sm p-5 space-y-3.5">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Pilih Aset (Cetak Label)</label>
+                <select id="lbl-asset-select" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs">
+                  <option value="">-- Kustom / Manual --</option>
+                  ${printableAssets.map(a => `<option value="${a.id}" ${L.assetId === a.id ? 'selected' : ''}>${a.kodeAset} — ${a.namaBarang} (${a.statusLabelisasi})</option>`).join('')}
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-gray-700">Teks Brand</label>
+                  <input type="text" id="lbl-brand" value="${L.brandText}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-gray-700">Badge Header</label>
+                  <input type="text" id="lbl-badge" value="${L.badgeText}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-gray-700">Sumber Dana</label>
+                  <input type="text" id="lbl-sd" value="${L.sumberDana}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs uppercase" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-semibold text-gray-700">Tahun</label>
+                  <input type="text" id="lbl-tahun" value="${L.tahun}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Kode Aset / Barcode</label>
+                <input type="text" id="lbl-kode" value="${L.kodeAset}" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono font-bold" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-gray-700">Pilihan Printer / Ukuran Kertas</label>
+                <select id="lbl-printer" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs font-semibold">
+                  <option value="default" ${L.printerProfile === 'default' ? 'selected' : ''}>Printer Standar (Dialog Sistem)</option>
+                  <option value="thermal_58" ${L.printerProfile === 'thermal_58' ? 'selected' : ''}>Thermal Mini 58mm × 40mm</option>
+                  <option value="sticker_80" ${L.printerProfile === 'sticker_80' ? 'selected' : ''}>Stiker Barcode 100mm × 50mm</option>
+                  <option value="a4_grid" ${L.printerProfile === 'a4_grid' ? 'selected' : ''}>Kertas A4 Grid (Banyak Label)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Live Label Preview -->
+            <div class="lg:col-span-7 flex items-center justify-center rounded-2xl bg-gray-100 border border-gray-200 p-6 print-area-label">
+              <div class="label-card-print relative w-full max-w-[440px] overflow-hidden rounded-xl border-2 border-gray-900 bg-white p-5 shadow-md">
+                <div class="label-halftone pointer-events-none absolute bottom-0 left-0 h-24 w-24 opacity-60"></div>
+                <div class="relative z-10 flex items-center justify-between gap-4">
+                  <div class="space-y-2">
+                    <div>
+                      <p id="prev-brand" class="text-2xl font-black tracking-tight text-gray-900 leading-none">${L.brandText}</p>
+                      <span id="prev-badge" class="mt-1 inline-block rounded-full bg-gray-900 px-2.5 py-0.5 text-[10px] font-bold tracking-widest text-white uppercase">${L.badgeText}</span>
+                    </div>
+                    <div class="pt-1">
+                      <p id="prev-sd" class="text-xl font-black tracking-wide text-gray-900">${L.sumberDana}</p>
+                      <p id="prev-tahun" class="text-2xl font-black text-gray-900 leading-tight">${L.tahun}</p>
+                    </div>
+                  </div>
+                  <div id="label-qrcode" class="shrink-0 rounded-lg border border-gray-200 bg-white p-1.5"></div>
+                </div>
+                <div class="relative z-10 mt-3 border-t-2 border-gray-900 pt-2 flex flex-col items-center">
+                  <svg id="label-barcode" class="w-full max-h-12"></svg>
+                  <p id="prev-kode" class="mt-1 font-mono text-sm font-black tracking-wider text-gray-900 text-center break-all">${L.kodeAset}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const drawCodes = () => {
+        const code = state.labelEditor.kodeAset || '00001/01/01/01/PERPENAS/2026';
+        document.getElementById('prev-brand').textContent = state.labelEditor.brandText;
+        document.getElementById('prev-badge').textContent = state.labelEditor.badgeText;
+        document.getElementById('prev-sd').textContent = state.labelEditor.sumberDana;
+        document.getElementById('prev-tahun').textContent = state.labelEditor.tahun;
+        document.getElementById('prev-kode').textContent = code;
+        const qrBox = document.getElementById('label-qrcode');
+        qrBox.innerHTML = '';
+        try { new QRCode(qrBox, { text: code, width: 108, height: 108, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+        try { JsBarcode('#label-barcode', code, { format: 'CODE128', displayValue: false, height: 42, margin: 0, lineColor: '#111827' }); } catch (e) {}
+      };
+
+      document.getElementById('lbl-asset-select').onchange = (e) => {
+        const a = state.assets.find(x => x.id === e.target.value);
+        state.labelEditor.assetId = e.target.value;
+        if (a) {
+          state.labelEditor.sumberDana = a.sumberDana;
+          state.labelEditor.tahun = getYear(a.tanggalPerolehan);
+          state.labelEditor.kodeAset = a.kodeAset;
+          document.getElementById('lbl-sd').value = a.sumberDana;
+          document.getElementById('lbl-tahun').value = state.labelEditor.tahun;
+          document.getElementById('lbl-kode').value = a.kodeAset;
+        }
+        drawCodes();
+      };
+      ['lbl-brand','lbl-badge','lbl-sd','lbl-tahun','lbl-kode'].forEach(id => {
+        document.getElementById(id).oninput = () => {
+          state.labelEditor.brandText = document.getElementById('lbl-brand').value;
+          state.labelEditor.badgeText = document.getElementById('lbl-badge').value;
+          state.labelEditor.sumberDana = document.getElementById('lbl-sd').value.toUpperCase();
+          state.labelEditor.tahun = document.getElementById('lbl-tahun').value;
+          state.labelEditor.kodeAset = document.getElementById('lbl-kode').value;
+          drawCodes();
+        };
+      });
+      document.getElementById('lbl-printer').onchange = (e) => { state.labelEditor.printerProfile = e.target.value; };
+      drawCodes();
+    }
+
+    // 12. VIEW: MUTASI ASET
+    function renderMutationsView(el) {
+      el.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-gray-900">Riwayat Mutasi Aset</h2>
+              <p class="text-xs text-gray-500">Mutasi hanya memperbarui unit/lokasi aktif &amp; kondisi — <b>Kode Aset tetap permanen</b>.</p>
+            </div>
+            <button onclick="window.navigateTo('assets')" class="rounded-xl bg-[#7D1924] px-4 py-2 text-xs font-bold text-white hover:bg-[#61131C]">+ Pilih Aset untuk Mutasi</button>
+          </div>
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#7D1924] text-white">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Tanggal</th>
+                    <th class="px-4 py-3 font-semibold">Kode Aset</th>
+                    <th class="px-4 py-3 font-semibold">Nama Barang</th>
+                    <th class="px-4 py-3 font-semibold">Asal</th>
+                    <th class="px-4 py-3 font-semibold">Tujuan</th>
+                    <th class="px-4 py-3 font-semibold text-center">Kondisi</th>
+                    <th class="px-4 py-3 font-semibold">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${state.mutations.length === 0 ? `<tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">Belum ada riwayat mutasi tercatat.</td></tr>` : state.mutations.map(m => `
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-4 py-3 whitespace-nowrap">${m.tanggalMutasi}</td>
+                      <td class="px-4 py-3 font-mono font-bold text-[#7D1924] whitespace-nowrap">${m.kodeAset}</td>
+                      <td class="px-4 py-3 font-semibold text-gray-900">${m.namaBarang}</td>
+                      <td class="px-4 py-3 text-gray-600">${m.unitAsal}<br/><span class="text-[10px]">${m.lokasiAsal}</span></td>
+                      <td class="px-4 py-3 text-gray-900 font-medium">${m.unitTujuan}<br/><span class="text-[10px] text-gray-500">${m.lokasiTujuan}</span></td>
+                      <td class="px-4 py-3 text-center">${renderConditionBadge(m.kondisiSaatMutasi)}</td>
+                      <td class="px-4 py-3 text-gray-600">${m.catatanMutasi || '-'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 13. VIEW: PELAPORAN & EKSPOR
+    function renderReportsView(el) {
+      const unitStats = state.units.map(u => {
+        const list = state.assets.filter(a => a.namaUnit === u.name || a.kodeUnitAsal === u.code);
+        const count = list.reduce((s, a) => s + (Number(a.jumlahBarang) || 1), 0);
+        const nilai = list.reduce((s, a) => s + (Number(a.nilaiAset) || 0), 0);
+        const baik = list.filter(a => a.kondisi === 'Baik').reduce((s, a) => s + (Number(a.jumlahBarang) || 1), 0);
+        const rusak = count - baik;
+        return { ...u, count, nilai, baik, rusak };
+      });
+      el.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+            <div>
+              <h2 class="text-xl font-bold text-gray-900">Pelaporan &amp; Rekapitulasi Aset</h2>
+              <p class="text-xs text-gray-500">Ringkasan inventaris seluruh unit pendidikan Yayasan Perpenas Banyuwangi.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="window.print()" class="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5"><i data-lucide="printer" class="h-4 w-4"></i> Cetak</button>
+              <button onclick="window.exportAssetsCSV()" class="rounded-xl bg-[#7D1924] px-4 py-2 text-xs font-bold text-white hover:bg-[#61131C] flex items-center gap-1.5"><i data-lucide="download" class="h-4 w-4"></i> Export CSV</button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+              <i data-lucide="building" class="h-4 w-4"></i>
+              <h3 class="text-sm font-semibold">Rekapitulasi Aset per Unit (${state.units.length} Unit)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Kode</th>
+                    <th class="px-4 py-3 font-semibold">Nama Unit</th>
+                    <th class="px-4 py-3 font-semibold">Jenjang</th>
+                    <th class="px-4 py-3 font-semibold text-right">Total Aset</th>
+                    <th class="px-4 py-3 font-semibold text-right">Total Nilai Aset</th>
+                    <th class="px-4 py-3 font-semibold text-center">Baik</th>
+                    <th class="px-4 py-3 font-semibold text-center">Rusak</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  ${unitStats.map(u => `
+                    <tr class="hover:bg-gray-50">
+                      <td class="px-4 py-3 font-mono font-bold text-[#7D1924]">${u.code}</td>
+                      <td class="px-4 py-3 font-medium text-gray-900">${u.name}</td>
+                      <td class="px-4 py-3 text-gray-500">${u.level}</td>
+                      <td class="px-4 py-3 text-right font-semibold">${formatNumberComma(u.count)}</td>
+                      <td class="px-4 py-3 text-right font-semibold font-mono">${formatIDR(u.nilai)}</td>
+                      <td class="px-4 py-3 text-center text-emerald-700 font-semibold">${formatNumberComma(u.baik)}</td>
+                      <td class="px-4 py-3 text-center text-amber-700 font-semibold">${formatNumberComma(u.rusak)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.exportAssetsCSV = function() {
+      const headers = ['Kode Aset','Nomor Registrasi','Status Labelisasi','Nama Barang','Kategori','Sub Kategori','Kode Unit Asal','Nama Unit Saat Ini','Lokasi Barang','Tanggal Perolehan','Lama Pemakaian','Sumber Dana','Harga Beli','Nilai Aset','Jumlah Barang','Kondisi','Merk','Type','Model','Warna','Kode Referensi','Dokumentasi','Keterangan','Tanggal Registrasi'];
+      const rows = state.assets.map(a => [
+        a.kodeAset, a.nomorRegistrasi, a.statusLabelisasi, a.namaBarang, a.kategori, a.subKategori, a.kodeUnitAsal, a.namaUnit, a.lokasiBarang, a.tanggalPerolehan, calcLamaPemakaian(a.tanggalPerolehan), a.sumberDana, a.hargaBeli, a.nilaiAset, a.jumlahBarang, a.kondisi, a.merk, a.type, a.model, a.warna, a.kodeReferensi, a.dokumentasi, a.keterangan, a.tanggalRegistrasi
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `SIMA_Perpenas_Aset_${todayStr()}.csv`; a.click();
+      URL.revokeObjectURL(url);
+      showToast('Data aset berhasil diekspor ke CSV!', 'success');
+    };
+
+    // 14. VIEW: PENGATURAN
+    function applyPrintProfileCSS(profile) {
+      const styleEl = document.getElementById('dynamic-print-style');
+      if (!styleEl) return;
+      if (profile === 'thermal_58') {
+        styleEl.textContent = `@media print { @page { size: 58mm 40mm; margin: 2mm; } .print-area-label { padding: 0 !important; } .label-card-print { max-width: 54mm !important; width: 54mm !important; padding: 6px !important; border-width: 1.5px !important; } }`;
+      } else if (profile === 'sticker_80') {
+        styleEl.textContent = `@media print { @page { size: 100mm 50mm; margin: 3mm; } .print-area-label { padding: 0 !important; } .label-card-print { max-width: 92mm !important; width: 92mm !important; padding: 10px !important; } }`;
+      } else if (profile === 'a4_grid') {
+        styleEl.textContent = `@media print { @page { size: A4 portrait; margin: 10mm; } .print-area-label { display: flex !important; flex-wrap: wrap; gap: 8mm; justify-content: flex-start; } .label-card-print { max-width: 85mm !important; width: 85mm !important; } }`;
+      } else {
+        styleEl.textContent = `@media print { @page { margin: 10mm; } }`;
+      }
+    }
+
+    window.printLabelWithProfile = function() {
+      const profile = state.labelEditor.printerProfile || 'default';
+      applyPrintProfileCSS(profile);
+      showToast('Membuka dialog pilihan printer sistem...', 'info');
+      setTimeout(() => window.print(), 150);
+    };
+
+    function renderSettingsView(el) {
+      el.innerHTML = `
+        <div class="space-y-6">
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Pengaturan Sistem & Referensi</h2>
+            <p class="text-xs text-gray-500">Tambah, edit, atau hapus Kategori, Sub-Kategori, Data &amp; Kode Unit, Sumber Dana, serta akun staf.</p>
+          </div>
+
+          <!-- Row 1: CRUD Unit & CRUD Sumber Dana -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-8 rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="building-2" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Kelola Data &amp; Kode Unit</h3>
+              </div>
+              <div class="p-4 space-y-4">
+                <form id="unit-crud-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input type="hidden" id="unit-edit-old-code" />
+                  <input type="text" id="unit-code" required maxlength="2" placeholder="Kode (01)" class="sm:col-span-2 rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono" />
+                  <input type="text" id="unit-name" required placeholder="Nama Unit Pendidikan" class="sm:col-span-5 rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                  <select id="unit-level" class="sm:col-span-3 rounded-xl border border-gray-300 px-3 py-2 text-xs">
+                    <option value="TK">TK</option>
+                    <option value="TK/KB">TK/KB</option>
+                    <option value="SMP">SMP</option>
+                    <option value="SMK">SMK</option>
+                    <option value="PT">PT</option>
+                    <option value="Non-Unit/Yayasan">Non-Unit/Yayasan</option>
+                  </select>
+                  <button type="submit" id="unit-submit-btn" class="sm:col-span-2 rounded-xl bg-[#7D1924] text-white font-bold text-xs py-2 hover:bg-[#61131C]">+ Simpan</button>
+                </form>
+                <div class="max-h-72 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-100 text-xs">
+                  ${state.units.map(u => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-gray-50">
+                      <div class="min-w-0">
+                        <span class="font-mono font-bold text-[#7D1924] mr-1.5">${u.code}</span>
+                        <span class="font-semibold text-gray-900">${u.name}</span>
+                        <span class="ml-1.5 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">${u.level}</span>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="window.editUnit('${u.code}')" class="rounded-lg bg-amber-50 px-2 py-1 text-amber-700 font-semibold hover:bg-amber-100">Edit</button>
+                        <button onclick="window.deleteUnit('${u.code}')" class="rounded-lg bg-red-50 px-2 py-1 text-red-600 font-semibold hover:bg-red-100">Hapus</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="wallet" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Kelola Sumber Dana</h3>
+              </div>
+              <div class="p-4 space-y-3">
+                <form id="sd-crud-form" class="flex gap-2">
+                  <input type="text" id="sd-name" required placeholder="Contoh: CSR" class="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-xs uppercase" />
+                  <button type="submit" class="rounded-xl bg-[#7D1924] px-3 py-2 text-xs font-bold text-white hover:bg-[#61131C]">+ Tambah</button>
+                </form>
+                <div class="divide-y divide-gray-100 border border-gray-100 rounded-xl text-xs max-h-72 overflow-y-auto">
+                  ${state.sumberDana.map(sd => `
+                    <div class="flex items-center justify-between px-3 py-2.5">
+                      <span class="font-bold text-gray-800">${sd}</span>
+                      <button onclick="window.deleteSumberDana('${sd}')" class="rounded-lg bg-red-50 px-2 py-1 text-red-600 font-semibold hover:bg-red-100">Hapus</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: CRUD Kategori & Sub-Kategori -->
+          <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+            <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+              <i data-lucide="tags" class="h-4 w-4"></i>
+              <h3 class="text-sm font-semibold">Kelola Kategori &amp; Sub-Kategori Aset</h3>
+            </div>
+            <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Kategori -->
+              <div class="lg:col-span-5 space-y-3">
+                <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wider">Daftar Kategori (2 Digit)</h4>
+                <form id="kat-crud-form" class="grid grid-cols-12 gap-2">
+                  <input type="hidden" id="kat-edit-old-code" />
+                  <input type="text" id="kat-code" required maxlength="2" placeholder="24" class="col-span-3 rounded-xl border border-gray-300 px-2.5 py-2 text-xs font-mono" />
+                  <input type="text" id="kat-name" required placeholder="Nama Kategori" class="col-span-6 rounded-xl border border-gray-300 px-2.5 py-2 text-xs" />
+                  <button type="submit" class="col-span-3 rounded-xl bg-[#7D1924] text-white font-bold text-xs py-2 hover:bg-[#61131C]">Simpan</button>
+                </form>
+                <div class="max-h-80 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-100 text-xs">
+                  ${state.categories.map(c => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-50">
+                      <button type="button" onclick="window.selectCategoryForSub('${c.code}')" class="text-left flex-1 min-w-0">
+                        <span class="font-mono font-bold text-[#7D1924]">${c.code}</span>
+                        <span class="font-semibold text-gray-800 ml-1">${c.name}</span>
+                        <span class="text-[10px] text-gray-400 ml-1">(${c.subs.length})</span>
+                      </button>
+                      <div class="flex gap-1 shrink-0">
+                        <button onclick="window.editCategory('${c.code}')" class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700 font-semibold">Edit</button>
+                        <button onclick="window.deleteCategory('${c.code}')" class="rounded bg-red-50 px-1.5 py-0.5 text-red-600 font-semibold">Hapus</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- Sub-Kategori -->
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wider">Sub-Kategori (2 Digit Akhir)</h4>
+                  <select id="sub-parent-kat" class="rounded-xl border border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-semibold">
+                    ${state.categories.map(c => `<option value="${c.code}" ${(state.selectedSettingKat || state.categories[0]?.code) === c.code ? 'selected' : ''}>${c.code} - ${c.name}</option>`).join('')}
+                  </select>
+                </div>
+                <form id="sub-crud-form" class="grid grid-cols-12 gap-2">
+                  <input type="hidden" id="sub-edit-old-code" />
+                  <input type="text" id="sub-code" required maxlength="2" placeholder="01" class="col-span-3 rounded-xl border border-gray-300 px-2.5 py-2 text-xs font-mono" />
+                  <input type="text" id="sub-name" required placeholder="Nama Sub-Kategori" class="col-span-6 rounded-xl border border-gray-300 px-2.5 py-2 text-xs" />
+                  <button type="submit" class="col-span-3 rounded-xl bg-[#7D1924] text-white font-bold text-xs py-2 hover:bg-[#61131C]">Simpan</button>
+                </form>
+                <div id="sub-list-container" class="max-h-80 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-100 text-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 3: Akun Staf & Counter -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="users" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Kelola Akun Staf / Unit</h3>
+              </div>
+              <div class="p-4 space-y-4">
+                <form id="add-user-form" class="grid grid-cols-2 gap-2">
+                  <input type="text" id="u-nama" required placeholder="Nama Lengkap" class="col-span-2 rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                  <input type="text" id="u-username" required placeholder="Username" class="rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                  <input type="text" id="u-password" required placeholder="Password" class="rounded-xl border border-gray-300 px-3 py-2 text-xs" />
+                  <select id="u-unit" class="rounded-xl border border-gray-300 px-3 py-2 text-xs">${state.units.map(u => `<option value="${u.code}">${u.code} - ${u.name}</option>`).join('')}</select>
+                  <button type="submit" class="rounded-xl bg-[#7D1924] text-white font-bold text-xs py-2 hover:bg-[#61131C]">+ Tambah Akun</button>
+                </form>
+                <div class="divide-y divide-gray-100 border-t border-gray-100">
+                  ${state.users.map(u => `
+                    <div class="flex items-center justify-between py-2.5 text-xs">
+                      <div>
+                        <p class="font-bold text-gray-900">${u.nama}</p>
+                        <p class="text-gray-500">User: <b>${u.username}</b> • Unit ${u.unitKode}</p>
+                      </div>
+                      <button onclick="window.deleteUser('${u.id}')" class="rounded-lg bg-red-50 px-2.5 py-1 text-red-600 font-semibold hover:bg-red-100">Hapus</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+              <div class="bg-[#7D1924] px-4 py-3 text-white flex items-center gap-2">
+                <i data-lucide="list-ordered" class="h-4 w-4"></i>
+                <h3 class="text-sm font-semibold">Counter Nomor Urut per Unit</h3>
+              </div>
+              <div class="p-4 max-h-80 overflow-y-auto divide-y divide-gray-100 text-xs">
+                ${state.units.map(u => `
+                  <div class="flex items-center justify-between py-2">
+                    <span class="font-medium text-gray-800">${u.code}. ${u.name}</span>
+                    <span class="font-mono font-bold text-[#7D1924] bg-[#F9ECEE] px-2.5 py-0.5 rounded-full">Terakhir: ${pad5(state.unitCounters[u.code] || 0)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind Unit CRUD
+      document.getElementById('unit-crud-form').onsubmit = (e) => {
+        e.preventDefault();
+        const oldCode = document.getElementById('unit-edit-old-code').value;
+        const code = pad2(document.getElementById('unit-code').value);
+        const name = document.getElementById('unit-name').value.trim();
+        const level = document.getElementById('unit-level').value;
+        if (oldCode) {
+          const idx = state.units.findIndex(u => u.code === oldCode);
+          if (idx > -1) state.units[idx] = { code, name, level };
+          showToast('Data unit berhasil diperbarui!', 'success');
+        } else {
+          if (state.units.some(u => u.code === code)) return showToast('Kode unit sudah ada!', 'error');
+          state.units.push({ code, name, level });
+          state.units.sort((a, b) => a.code.localeCompare(b.code));
+          showToast('Unit baru berhasil ditambahkan!', 'success');
+        }
+        renderSettingsView(el); lucide.createIcons();
+      };
+
+      // Bind Sumber Dana CRUD
+      document.getElementById('sd-crud-form').onsubmit = (e) => {
+        e.preventDefault();
+        const val = document.getElementById('sd-name').value.trim().toUpperCase();
+        if (!val || state.sumberDana.includes(val)) return showToast('Sumber dana sudah ada / tidak valid.', 'error');
+        state.sumberDana.push(val);
+        showToast('Sumber dana ditambahkan!', 'success');
+        renderSettingsView(el); lucide.createIcons();
+      };
+
+      // Bind Kategori CRUD
+      document.getElementById('kat-crud-form').onsubmit = (e) => {
+        e.preventDefault();
+        const oldCode = document.getElementById('kat-edit-old-code').value;
+        const code = pad2(document.getElementById('kat-code').value);
+        const name = document.getElementById('kat-name').value.trim();
+        if (oldCode) {
+          const idx = state.categories.findIndex(c => c.code === oldCode);
+          if (idx > -1) { state.categories[idx].code = code; state.categories[idx].name = name; }
+          state.selectedSettingKat = code;
+          showToast('Kategori berhasil diperbarui!', 'success');
+        } else {
+          if (state.categories.some(c => c.code === code)) return showToast('Kode kategori sudah ada!', 'error');
+          state.categories.push({ code, name, subs: [["99", name + " Lainnya"]] });
+          state.categories.sort((a, b) => a.code.localeCompare(b.code));
+          state.selectedSettingKat = code;
+          showToast('Kategori baru ditambahkan!', 'success');
+        }
+        renderSettingsView(el); lucide.createIcons();
+      };
+
+      // Render Sub-Kategori List
+      const subParent = document.getElementById('sub-parent-kat');
+      state.selectedSettingKat = subParent.value || state.categories[0]?.code;
+      const drawSubList = () => {
+        const cat = state.categories.find(c => c.code === subParent.value);
+        const box = document.getElementById('sub-list-container');
+        if (!cat) { box.innerHTML = ''; return; }
+        box.innerHTML = cat.subs.map(([code, name]) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-gray-50">
+            <div><span class="font-mono font-bold text-[#7D1924]">${cat.code}${code} &rarr; ${code}</span> <span class="ml-1 font-medium text-gray-800">${name}</span></div>
+            <div class="flex gap-1 shrink-0">
+              <button onclick="window.editSubCategory('${cat.code}','${code}')" class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700 font-semibold">Edit</button>
+              <button onclick="window.deleteSubCategory('${cat.code}','${code}')" class="rounded bg-red-50 px-1.5 py-0.5 text-red-600 font-semibold">Hapus</button>
+            </div>
+          </div>
+        `).join('');
+      };
+      subParent.onchange = () => { state.selectedSettingKat = subParent.value; drawSubList(); };
+      drawSubList();
+
+      // Bind Sub-Kategori CRUD
+      document.getElementById('sub-crud-form').onsubmit = (e) => {
+        e.preventDefault();
+        const cat = state.categories.find(c => c.code === subParent.value);
+        if (!cat) return;
+        const oldCode = document.getElementById('sub-edit-old-code').value;
+        const code = pad2(document.getElementById('sub-code').value);
+        const name = document.getElementById('sub-name').value.trim();
+        if (oldCode) {
+          const idx = cat.subs.findIndex(s => s[0] === oldCode);
+          if (idx > -1) cat.subs[idx] = [code, name];
+          showToast('Sub-kategori diperbarui!', 'success');
+        } else {
+          if (cat.subs.some(s => s[0] === code)) return showToast('Kode sub-kategori sudah ada!', 'error');
+          cat.subs.push([code, name]);
+          cat.subs.sort((a, b) => a[0].localeCompare(b[0]));
+          showToast('Sub-kategori ditambahkan!', 'success');
+        }
+        document.getElementById('sub-edit-old-code').value = '';
+        document.getElementById('sub-code').value = '';
+        document.getElementById('sub-name').value = '';
+        drawSubList();
+      };
+
+      document.getElementById('add-user-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const newUser = {
+          username: document.getElementById('u-username').value.trim(),
+          password: document.getElementById('u-password').value.trim(),
+          nama: document.getElementById('u-nama').value.trim(),
+          unitKode: document.getElementById('u-unit').value,
+          aktif: true
+        };
+        if (IS_PREVIEW) {
+          state.users.push({ id: 'u-' + Date.now(), ...newUser });
+        } else {
+          const ref = await addDoc(collection(db, 'users'), newUser);
+          state.users.push({ id: ref.id, ...newUser });
+        }
+        showToast('Akun staf berhasil ditambahkan!', 'success');
+        renderSettingsView(el);
+        lucide.createIcons();
+      };
+    }
+
+    window.editUnit = (code) => {
+      const u = state.units.find(x => x.code === code);
+      if (!u) return;
+      document.getElementById('unit-edit-old-code').value = u.code;
+      document.getElementById('unit-code').value = u.code;
+      document.getElementById('unit-name').value = u.name;
+      document.getElementById('unit-level').value = u.level;
+    };
+    window.deleteUnit = (code) => {
+      showConfirm('Hapus Unit', `Hapus unit kode ${code}?`, () => {
+        state.units = state.units.filter(u => u.code !== code);
+        showToast('Unit berhasil dihapus.', 'info');
+        renderSettingsView(document.getElementById('view-container')); lucide.createIcons();
+      });
+    };
+    window.deleteSumberDana = (sd) => {
+      showConfirm('Hapus Sumber Dana', `Hapus sumber dana ${sd}?`, () => {
+        state.sumberDana = state.sumberDana.filter(x => x !== sd);
+        showToast('Sumber dana dihapus.', 'info');
+        renderSettingsView(document.getElementById('view-container')); lucide.createIcons();
+      });
+    };
+    window.selectCategoryForSub = (code) => {
+      state.selectedSettingKat = code;
+      document.getElementById('sub-parent-kat').value = code;
+      document.getElementById('sub-parent-kat').dispatchEvent(new Event('change'));
+    };
+    window.editCategory = (code) => {
+      const c = state.categories.find(x => x.code === code);
+      if (!c) return;
+      document.getElementById('kat-edit-old-code').value = c.code;
+      document.getElementById('kat-code').value = c.code;
+      document.getElementById('kat-name').value = c.name;
+    };
+    window.deleteCategory = (code) => {
+      showConfirm('Hapus Kategori', `Hapus kategori kode ${code} beserta sub-kategorinya?`, () => {
+        state.categories = state.categories.filter(c => c.code !== code);
+        showToast('Kategori dihapus.', 'info');
+        renderSettingsView(document.getElementById('view-container')); lucide.createIcons();
+      });
+    };
+    window.editSubCategory = (katCode, subCode) => {
+      const c = state.categories.find(x => x.code === katCode);
+      const s = c?.subs.find(x => x[0] === subCode);
+      if (!s) return;
+      document.getElementById('sub-edit-old-code').value = s[0];
+      document.getElementById('sub-code').value = s[0];
+      document.getElementById('sub-name').value = s[1];
+    };
+    window.deleteSubCategory = (katCode, subCode) => {
+      const c = state.categories.find(x => x.code === katCode);
+      if (!c) return;
+      c.subs = c.subs.filter(x => x[0] !== subCode);
+      showToast('Sub-kategori dihapus.', 'info');
+      document.getElementById('sub-parent-kat').dispatchEvent(new Event('change'));
+    };
+
+    // ==================== IMPORT DATA CSV LOGIC ====================
+    const IMPORT_HEADERS = ['namaBarang','kodeUnit','kodeKategori','kodeSubKategori','lokasiBarang','tanggalPerolehan','sumberDana','hargaBeli','nilaiAset','jumlahBarang','kondisi','jalurInventaris','keterangan','merk','type','model','warna','kodeReferensi'];
+
+    window.openImportModal = function() {
+      state.pendingImportRows = [];
+      document.getElementById('import-csv-file').value = '';
+      document.getElementById('import-file-label').textContent = 'Pilih File CSV (.csv)';
+      document.getElementById('import-summary').textContent = '';
+      document.getElementById('import-preview-wrap').classList.add('hidden');
+      document.getElementById('import-confirm-btn').disabled = true;
+      document.getElementById('import-modal').classList.remove('hidden');
+      document.getElementById('import-modal').classList.add('flex');
+      lucide.createIcons();
+    };
+    window.closeImportModal = function() {
+      document.getElementById('import-modal').classList.add('hidden');
+      document.getElementById('import-modal').classList.remove('flex');
+    };
+
+    window.downloadImportTemplate = function() {
+      const sample1 = ['Laptop Lenovo ThinkPad','09','03','01','Lab Komputer 1','2026-01-15','BOS','9500000','9500000','1','Baik','Individual','Pembelian TA 2026','Lenovo','ThinkPad E14','Laptop','Hitam','BAST-2026-01'];
+      const sample2 = ['Meja Siswa Kayu','10','02','01','Kelas X-A','2026-02-10','PERPENAS','450000','450000','30','Baik','Kelompok','Set meja kelas','Lokal','Standar','Meja','Coklat','SPK-2026-02'];
+      const csv = [IMPORT_HEADERS.join(','), sample1.join(','), sample2.join(',')].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'Template_Import_Aset_Perpenas.csv'; a.click();
+      URL.revokeObjectURL(url);
+      showToast('Template CSV berhasil diunduh!', 'success');
+    };
+
+    function parseCSVLine(line, delimiter) {
+      const res = []; let cur = ''; let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === delimiter && !inQuotes) { res.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    document.getElementById('import-csv-file').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('import-file-label').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return showToast('File CSV kosong atau tidak memiliki baris data.', 'error');
+        const delimiter = lines[0].includes(';') && !lines[0].includes(',') ? ';' : ',';
+        const headers = parseCSVLine(lines[0], delimiter).map(h => h.replace(/^"|"$/g, '').trim());
+        const rawRows = lines.slice(1).map(l => {
+          const vals = parseCSVLine(l, delimiter);
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = (vals[i] ?? '').replace(/^"|"$/g, '').trim(); });
+          return obj;
+        });
+
+        // Sort by tanggalPerolehan ascending so sequence numbers align chronologically
+        rawRows.sort((a, b) => (a.tanggalPerolehan || '').localeCompare(b.tanggalPerolehan || ''));
+
+        const simCounters = { ...state.unitCounters };
+        const parsed = rawRows.map((r, idx) => {
+          const unitKode = pad2(r.kodeUnit);
+          const katKode = pad2(r.kodeKategori);
+          const subKode = pad2(r.kodeSubKategori);
+          const unitObj = state.units.find(u => u.code === unitKode);
+          const catObj = state.categories.find(c => c.code === katKode);
+          const subObj = catObj?.subs.find(s => s[0] === subKode);
+          const errors = [];
+          if (!r.namaBarang) errors.push('Nama kosong');
+          if (!unitObj) errors.push(`Unit ${unitKode} tidak valid`);
+          if (!catObj) errors.push(`Kat ${katKode} tidak valid`);
+          if (!subObj) errors.push(`Sub ${subKode} tidak valid`);
+          const sd = (r.sumberDana || 'PERPENAS').toUpperCase();
+          const tgl = r.tanggalPerolehan || todayStr();
+          let seq = 0, kodeAset = '-';
+          if (errors.length === 0) {
+            simCounters[unitKode] = (Number(simCounters[unitKode] || 0)) + 1;
+            seq = simCounters[unitKode];
+            kodeAset = buildAssetCode(seq, unitKode, katKode, subKode, sd, tgl);
+          }
+          const jalur = ['Individual','Kelompok','Non-Label'].includes(r.jalurInventaris) ? r.jalurInventaris : 'Individual';
+          const kondisi = ['Baik','Rusak Ringan','Rusak Berat'].includes(r.kondisi) ? r.kondisi : 'Baik';
+          return {
+            valid: errors.length === 0,
+            errors,
+            noUrut: seq,
+            kodeAset,
+            nomorRegistrasi: kodeAset,
+            kodeUnitAsal: unitKode,
+            namaUnit: unitObj?.name || r.kodeUnit,
+            kategoriKode: katKode,
+            kategori: catObj?.name || '',
+            subKategoriKode: subKode,
+            subKategori: subObj ? subObj[1] : '',
+            namaBarang: r.namaBarang,
+            lokasiBarang: r.lokasiBarang || '-',
+            tanggalPerolehan: tgl,
+            tanggalRegistrasi: todayStr(),
+            sumberDana: sd,
+            hargaBeli: parseNumberComma(r.hargaBeli),
+            nilaiAset: parseNumberComma(r.nilaiAset),
+            jumlahBarang: Number(r.jumlahBarang) || 1,
+            kondisi,
+            statusLabelisasi: jalur,
+            keterangan: r.keterangan || '',
+            merk: r.merk || '',
+            type: r.type || '',
+            model: r.model || '',
+            warna: r.warna || '',
+            kodeReferensi: r.kodeReferensi || '',
+            dokumentasi: 'Import CSV',
+            fotoBarang: '',
+            mutasi: 'Belum pernah mutasi',
+            lastUpdate: new Date().toISOString()
+          };
+        });
+
+        state.pendingImportRows = parsed;
+        const validCount = parsed.filter(x => x.valid).length;
+        document.getElementById('import-summary').innerHTML = `Total baris: <b>${parsed.length}</b> &bull; Valid: <b class="text-emerald-700">${validCount}</b> &bull; Gagal: <b class="text-red-600">${parsed.length - validCount}</b>`;
+        document.getElementById('import-valid-count').textContent = `${validCount} baris siap diimport`;
+        document.getElementById('import-preview-body').innerHTML = parsed.map((r, i) => `
+          <tr class="${r.valid ? '' : 'bg-red-50'}">
+            <td class="px-3 py-2">${i + 1}</td>
+            <td class="px-3 py-2">${r.valid ? '<span class="text-emerald-700 font-bold">Valid</span>' : `<span class="text-red-600 font-bold">${r.errors.join(', ')}</span>`}</td>
+            <td class="px-3 py-2 font-mono font-bold text-[#7D1924] whitespace-nowrap">${r.kodeAset}</td>
+            <td class="px-3 py-2 font-medium">${r.namaBarang || '-'}</td>
+            <td class="px-3 py-2">${r.kodeUnitAsal}/${r.kategoriKode}/${r.subKategoriKode}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${r.tanggalPerolehan}</td>
+            <td class="px-3 py-2">${r.sumberDana}</td>
+            <td class="px-3 py-2 text-right font-mono">${formatNumberComma(r.hargaBeli)}</td>
+            <td class="px-3 py-2 text-right font-mono">${formatNumberComma(r.nilaiAset)}</td>
+            <td class="px-3 py-2">${r.statusLabelisasi}</td>
+          </tr>
+        `).join('');
+        document.getElementById('import-preview-wrap').classList.remove('hidden');
+        document.getElementById('import-confirm-btn').disabled = validCount === 0;
+      };
+      reader.readAsText(file);
+    };
+
+    window.executeImport = async function() {
+      const validRows = state.pendingImportRows.filter(r => r.valid);
+      if (validRows.length === 0) return;
+      for (const r of validRows) {
+        const clean = { ...r }; delete clean.valid; delete clean.errors;
+        if (clean.noUrut > Number(state.unitCounters[clean.kodeUnitAsal] || 0)) {
+          state.unitCounters[clean.kodeUnitAsal] = clean.noUrut;
+        }
+        if (IS_PREVIEW) {
+          state.assets.unshift({ id: 'imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), ...clean });
+        } else {
+          await setDoc(doc(db, 'unit_counters', clean.kodeUnitAsal), { lastSeq: state.unitCounters[clean.kodeUnitAsal] }, { merge: true });
+          const ref = await addDoc(collection(db, 'assets'), clean);
+          state.assets.unshift({ id: ref.id, ...clean });
+        }
+      }
+      window.closeImportModal();
+      showToast(`${validRows.length} data aset berhasil diimport!`, 'success');
+      navigateTo('assets');
+    };
+
+    window.deleteUser = (id) => {
+      showConfirm('Hapus Akun', 'Hapus akun staf ini dari sistem?', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(db, 'users', id));
+        state.users = state.users.filter(u => u.id !== id);
+        showToast('Akun staf dihapus.', 'info');
+        renderSettingsView(document.getElementById('view-container'));
+        lucide.createIcons();
+      });
+    };
+
+    // 15. ASSET MODAL LOGIC
+    function populateAssetModalSelects() {
+      document.getElementById('f-kodeUnitAsal').innerHTML = state.units.map(u => `<option value="${u.code}">${u.code} - ${u.name}</option>`).join('');
+      document.getElementById('f-namaUnit').innerHTML = state.units.map(u => `<option value="${u.name}">${u.code} - ${u.name}</option>`).join('');
+      document.getElementById('f-sumberDana').innerHTML = state.sumberDana.map(s => `<option value="${s}">${s}</option>`).join('');
+      document.getElementById('f-kategori').innerHTML = state.categories.map(c => `<option value="${c.code}">${c.code} - ${c.name}</option>`).join('');
+      updateAssetModalSubs();
+    }
+
+    function updateAssetModalSubs() {
+      const katCode = document.getElementById('f-kategori').value;
+      const cat = state.categories.find(c => c.code === katCode) || state.categories[0];
+      document.getElementById('f-subKategori').innerHTML = cat.subs.map(([code, name]) => `<option value="${code}">${cat.code}${code} → ${code} - ${name}</option>`).join('');
+    }
+
+    function updateAssetModalCodePreview() {
+      if (document.getElementById('asset-edit-id').value) return; // Don't overwrite code on edit
+      const unitKode = document.getElementById('f-kodeUnitAsal').value;
+      const katKode = document.getElementById('f-kategori').value;
+      const subKode = document.getElementById('f-subKategori').value;
+      const sd = document.getElementById('f-sumberDana').value;
+      const tgl = document.getElementById('f-tanggalPerolehan').value;
+      const seq = getNextSeqForUnit(unitKode);
+      const code = buildAssetCode(seq, unitKode, katKode, subKode, sd, tgl);
+      document.getElementById('f-kodeAset').value = code;
+      document.getElementById('f-nomorRegistrasi').value = code;
+      document.getElementById('f-lamaPemakaian').value = calcLamaPemakaian(tgl);
+    }
+
+    window.openAddAssetModal = function(prefill = null) {
+      document.getElementById('asset-form').reset();
+      document.getElementById('asset-edit-id').value = '';
+      document.getElementById('asset-modal-title').textContent = 'Tambah Data Aset Barang';
+      populateAssetModalSelects();
+      document.getElementById('f-tanggalPerolehan').value = prefill?.tanggalPerolehan || todayStr();
+      document.getElementById('f-tanggalRegistrasi').value = todayStr();
+      if (prefill) {
+        if (prefill.kodeUnitAsal) {
+          document.getElementById('f-kodeUnitAsal').value = prefill.kodeUnitAsal;
+          const u = state.units.find(x => x.code === prefill.kodeUnitAsal);
+          if (u) document.getElementById('f-namaUnit').value = u.name;
+        }
+        if (prefill.kategoriKode) { document.getElementById('f-kategori').value = prefill.kategoriKode; updateAssetModalSubs(); }
+        if (prefill.subKategoriKode) document.getElementById('f-subKategori').value = prefill.subKategoriKode;
+        if (prefill.sumberDana) document.getElementById('f-sumberDana').value = prefill.sumberDana;
+        if (prefill.statusLabelisasi) document.getElementById('f-statusLabelisasi').value = prefill.statusLabelisasi;
+      }
+      updateAssetModalCodePreview();
+      document.getElementById('f-kodeUnitAsal').disabled = false;
+      document.getElementById('asset-modal').classList.remove('hidden');
+      document.getElementById('asset-modal').classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.openEditAssetModal = function(id) {
+      const a = state.assets.find(x => x.id === id);
+      if (!a) return;
+      populateAssetModalSelects();
+      document.getElementById('asset-edit-id').value = a.id;
+      document.getElementById('asset-modal-title').textContent = 'Edit Data Aset Barang';
+      document.getElementById('f-statusLabelisasi').value = a.statusLabelisasi;
+      document.getElementById('f-kodeUnitAsal').value = a.kodeUnitAsal;
+      document.getElementById('f-kodeUnitAsal').disabled = true; // Permanent!
+      document.getElementById('f-sumberDana').value = a.sumberDana;
+      document.getElementById('f-kategori').value = a.kategoriKode;
+      updateAssetModalSubs();
+      document.getElementById('f-subKategori').value = a.subKategoriKode;
+      document.getElementById('f-kodeAset').value = a.kodeAset;
+      document.getElementById('f-nomorRegistrasi').value = a.nomorRegistrasi;
+      document.getElementById('f-namaBarang').value = a.namaBarang;
+      document.getElementById('f-jumlahBarang').value = a.jumlahBarang;
+      document.getElementById('f-namaUnit').value = a.namaUnit;
+      document.getElementById('f-lokasiBarang').value = a.lokasiBarang;
+      document.getElementById('f-kondisi').value = a.kondisi;
+      document.getElementById('f-tanggalPerolehan').value = a.tanggalPerolehan;
+      document.getElementById('f-lamaPemakaian').value = calcLamaPemakaian(a.tanggalPerolehan);
+      document.getElementById('f-tanggalRegistrasi').value = a.tanggalRegistrasi;
+      document.getElementById('f-hargaBeli').value = formatNumberComma(a.hargaBeli);
+      document.getElementById('f-nilaiAset').value = formatNumberComma(a.nilaiAset);
+      document.getElementById('f-kodeReferensi').value = a.kodeReferensi || '';
+      document.getElementById('f-merk').value = a.merk || '';
+      document.getElementById('f-type').value = a.type || '';
+      document.getElementById('f-model').value = a.model || '';
+      document.getElementById('f-warna').value = a.warna || '';
+      document.getElementById('f-dokumentasi').value = a.dokumentasi || '';
+      document.getElementById('f-fotoBarang').value = a.fotoBarang || '';
+      document.getElementById('f-keterangan').value = a.keterangan || '';
+      document.getElementById('asset-modal').classList.remove('hidden');
+      document.getElementById('asset-modal').classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.closeAssetModal = () => {
+      document.getElementById('asset-modal').classList.add('hidden');
+      document.getElementById('asset-modal').classList.remove('flex');
+    };
+
+    document.getElementById('f-kategori').onchange = () => { updateAssetModalSubs(); updateAssetModalCodePreview(); };
+    ['f-kodeUnitAsal','f-subKategori','f-sumberDana','f-tanggalPerolehan'].forEach(id => {
+      document.getElementById(id).onchange = () => {
+        if (id === 'f-tanggalPerolehan') document.getElementById('f-lamaPemakaian').value = calcLamaPemakaian(document.getElementById('f-tanggalPerolehan').value);
+        updateAssetModalCodePreview();
+      };
+    });
+
+    document.getElementById('f-fotoFile').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById('f-fotoBarang').value = reader.result; showToast('Foto berhasil dimuat.', 'info'); };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById('asset-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('asset-edit-id').value;
+      const unitKode = document.getElementById('f-kodeUnitAsal').value;
+      const katKode = document.getElementById('f-kategori').value;
+      const subKode = document.getElementById('f-subKategori').value;
+      const cat = state.categories.find(c => c.code === katKode);
+      const subObj = cat?.subs.find(s => s[0] === subKode);
+
+      const payload = {
+        statusLabelisasi: document.getElementById('f-statusLabelisasi').value,
+        kodeUnitAsal: unitKode,
+        sumberDana: document.getElementById('f-sumberDana').value,
+        kategoriKode: katKode,
+        kategori: cat?.name || '',
+        subKategoriKode: subKode,
+        subKategori: subObj ? subObj[1] : '',
+        namaBarang: document.getElementById('f-namaBarang').value.trim(),
+        jumlahBarang: Number(document.getElementById('f-jumlahBarang').value) || 1,
+        namaUnit: document.getElementById('f-namaUnit').value,
+        lokasiBarang: document.getElementById('f-lokasiBarang').value.trim(),
+        kondisi: document.getElementById('f-kondisi').value,
+        tanggalPerolehan: document.getElementById('f-tanggalPerolehan').value,
+        tanggalRegistrasi: document.getElementById('f-tanggalRegistrasi').value,
+        hargaBeli: parseNumberComma(document.getElementById('f-hargaBeli').value),
+        nilaiAset: parseNumberComma(document.getElementById('f-nilaiAset').value),
+        kodeReferensi: document.getElementById('f-kodeReferensi').value.trim(),
+        merk: document.getElementById('f-merk').value.trim(),
+        type: document.getElementById('f-type').value.trim(),
+        model: document.getElementById('f-model').value.trim(),
+        warna: document.getElementById('f-warna').value.trim(),
+        dokumentasi: document.getElementById('f-dokumentasi').value.trim(),
+        fotoBarang: document.getElementById('f-fotoBarang').value.trim(),
+        keterangan: document.getElementById('f-keterangan').value.trim(),
+        nomorRegistrasi: document.getElementById('f-nomorRegistrasi').value.trim(),
+        kodeAset: document.getElementById('f-kodeAset').value.trim(),
+        lastUpdate: new Date().toISOString()
+      };
+
+      if (editId) {
+        const idx = state.assets.findIndex(x => x.id === editId);
+        if (idx > -1) {
+          payload.noUrut = state.assets[idx].noUrut;
+          payload.kodeAset = state.assets[idx].kodeAset;
+          payload.mutasi = state.assets[idx].mutasi;
+          if (!IS_PREVIEW) await updateDoc(doc(db, 'assets', editId), payload);
+          state.assets[idx] = { ...state.assets[idx], ...payload };
+        }
+        showToast('Data aset berhasil diperbarui!', 'success');
+      } else {
+        const nextSeq = getNextSeqForUnit(unitKode);
+        payload.noUrut = nextSeq;
+        payload.mutasi = 'Belum pernah mutasi';
+        if (IS_PREVIEW) {
+          state.unitCounters[unitKode] = nextSeq;
+          state.assets.unshift({ id: 'ast-' + Date.now(), ...payload });
+        } else {
+          await setDoc(doc(db, 'unit_counters', unitKode), { lastSeq: nextSeq }, { merge: true });
+          const ref = await addDoc(collection(db, 'assets'), payload);
+          state.unitCounters[unitKode] = nextSeq;
+          state.assets.unshift({ id: ref.id, ...payload });
+        }
+        showToast(`Aset berhasil dicatat dengan kode ${payload.kodeAset}!`, 'success');
+      }
+      window.closeAssetModal();
+      navigateTo(state.currentView);
+    };
+
+    window.deleteAsset = (id) => {
+      showConfirm('Hapus Data Aset', 'Aset akan dihapus, namun nomor urut unit TIDAK akan didaur ulang. Lanjutkan?', async () => {
+        if (!IS_PREVIEW) await deleteDoc(doc(db, 'assets', id));
+        state.assets = state.assets.filter(a => a.id !== id);
+        showToast('Data aset dihapus (nomor urut tetap terkunci).', 'info');
+        navigateTo(state.currentView);
+      });
+    };
+
+    // 16. MUTATION MODAL LOGIC
+    window.openMutationModal = function(assetId) {
+      const a = state.assets.find(x => x.id === assetId);
+      if (!a) return;
+      document.getElementById('m-assetId').value = a.id;
+      document.getElementById('m-namaBarang').textContent = a.namaBarang;
+      document.getElementById('m-kodeAset').textContent = a.kodeAset;
+      document.getElementById('m-unitTujuan').innerHTML = state.units.map(u => `<option value="${u.name}" ${a.namaUnit === u.name ? 'selected' : ''}>${u.code} - ${u.name}</option>`).join('');
+      document.getElementById('m-lokasiTujuan').value = a.lokasiBarang;
+      document.getElementById('m-kondisi').value = a.kondisi;
+      document.getElementById('m-tanggal').value = todayStr();
+      document.getElementById('m-catatan').value = '';
+      document.getElementById('mutation-modal').classList.remove('hidden');
+      document.getElementById('mutation-modal').classList.add('flex');
+    };
+    window.closeMutationModal = () => {
+      document.getElementById('mutation-modal').classList.add('hidden');
+      document.getElementById('mutation-modal').classList.remove('flex');
+    };
+
+    document.getElementById('mutation-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('m-assetId').value;
+      const a = state.assets.find(x => x.id === id);
+      if (!a) return;
+      const unitTujuan = document.getElementById('m-unitTujuan').value;
+      const lokasiTujuan = document.getElementById('m-lokasiTujuan').value.trim();
+      const kondisiBaru = document.getElementById('m-kondisi').value;
+      const tgl = document.getElementById('m-tanggal').value;
+      const catatan = document.getElementById('m-catatan').value.trim();
+
+      const log = {
+        assetId: a.id,
+        kodeAset: a.kodeAset,
+        namaBarang: a.namaBarang,
+        unitAsal: a.namaUnit,
+        lokasiAsal: a.lokasiBarang,
+        unitTujuan,
+        lokasiTujuan,
+        kondisiSaatMutasi: kondisiBaru,
+        tanggalMutasi: tgl,
+        catatanMutasi: catatan,
+        diperbaruiOleh: state.currentUser?.name || 'Admin'
+      };
+
+      const updateObj = { namaUnit: unitTujuan, lokasiBarang: lokasiTujuan, kondisi: kondisiBaru, mutasi: `Mutasi terakhir ${tgl} ke ${unitTujuan}`, lastUpdate: new Date().toISOString() };
+      if (IS_PREVIEW) {
+        state.mutations.unshift({ id: 'mut-' + Date.now(), ...log });
+        Object.assign(a, updateObj);
+      } else {
+        const ref = await addDoc(collection(db, 'asset_mutations'), log);
+        await updateDoc(doc(db, 'assets', a.id), updateObj);
+        state.mutations.unshift({ id: ref.id, ...log });
+        Object.assign(a, updateObj);
+      }
+      window.closeMutationModal();
+      showToast('Mutasi aset berhasil dicatat (Kode Aset tidak berubah)!', 'success');
+      navigateTo('mutations');
+    };
+
+    // INIT
+    setupLoginUI();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
